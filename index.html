@@ -196,7 +196,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.8;padding:18px 4px 0}
   </section>
 
   <footer>
-    数据源：东方财富（A股/港股/美股/期货/板块/龙虎榜/快讯）、币安（数字货币）、腾讯与新浪（备用）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
+    数据源：东方财富（A股/港股/美股/期货/板块/龙虎榜/快讯）、币安/Gate/OKX（数字货币，哪条通走哪条）、腾讯与新浪（备用）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
     本页只看盘、不下单、不连任何交易账户；自选只存在你这台设备的浏览器里。行情可能延迟或中断，以交易所为准。
   </footer>
 </div>
@@ -1052,10 +1052,65 @@ async function binanceQuotes(refs){
   const ids=refs.filter(r=>r.kind==="binance").map(r=>r.id);
   const out=new Map();
   if(!ids.length)return out;
-  const arr=await fetchJson("https://data-api.binance.vision/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(ids)));
+  const arr=await fetchJson("https://data-api.binance.vision/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(ids)),8000);
   for(const t of Array.isArray(arr)?arr:[]){
     out.set(t.symbol,{price:Number(t.lastPrice),changePct:Number(t.priceChangePercent),high:Number(t.highPrice),low:Number(t.lowPrice),volume:Number(t.quoteVolume),src:"币安"});
   }
+  if(!out.size)throw new Error("币安返回无行情");
+  return out;
+}
+// 数字货币备用源：币安在国内常被挡，Gate / OKX 的行情接口作后备，哪条通走哪条并记住
+function cryptoBase(ref){
+  const m=/^([A-Z0-9]+)USDT$/.exec(ref.id||"");
+  return m?m[1]:null;
+}
+async function gateQuotes(refs){
+  const list=refs.filter(r=>cryptoBase(r));
+  const out=new Map();
+  const settled=await Promise.allSettled(list.map(r=>
+    fetchJson("https://api.gateio.ws/api/v4/spot/tickers?currency_pair="+cryptoBase(r)+"_USDT",8000)));
+  settled.forEach((s,i)=>{
+    const t=s.status==="fulfilled"&&Array.isArray(s.value)?s.value[0]:null;
+    if(t&&Number(t.last)>0)out.set(list[i].id,{price:Number(t.last),changePct:Number(t.change_percentage),high:Number(t.high_24h)||null,low:Number(t.low_24h)||null,volume:Number(t.quote_volume)||null,src:"Gate"});
+  });
+  if(!out.size)throw new Error("Gate 返回无行情");
+  return out;
+}
+async function okxQuotes(refs){
+  const list=refs.filter(r=>cryptoBase(r));
+  const out=new Map();
+  const settled=await Promise.allSettled(list.map(r=>
+    fetchJson("https://www.okx.com/api/v5/market/ticker?instId="+cryptoBase(r)+"-USDT",8000)));
+  settled.forEach((s,i)=>{
+    const t=s.status==="fulfilled"&&s.value&&Array.isArray(s.value.data)?s.value.data[0]:null;
+    if(t&&Number(t.last)>0){
+      const open=Number(t.open24h);
+      out.set(list[i].id,{price:Number(t.last),changePct:open>0?(Number(t.last)-open)/open*100:null,high:Number(t.high24h)||null,low:Number(t.low24h)||null,volume:Number(t.volCcy24h)||null,src:"OKX"});
+    }
+  });
+  if(!out.size)throw new Error("OKX 返回无行情");
+  return out;
+}
+let cryptoPref="币安";
+function cryptoOrder(){
+  const all=["币安","Gate","OKX"];
+  return [cryptoPref,...all.filter(n=>n!==cryptoPref)];
+}
+async function cryptoQuotes(refs){
+  const want=refs.filter(r=>r.kind==="binance");
+  const out=new Map();
+  if(!want.length)return out;
+  const fns={"币安":binanceQuotes,"Gate":gateQuotes,"OKX":okxQuotes};
+  for(const name of cryptoOrder()){
+    const missing=want.filter(r=>!out.has(r.id));
+    if(!missing.length)break;
+    try{
+      const got=await fns[name](missing);
+      for(const [k,q] of got)out.set(k,q);
+      if(got.size)cryptoPref=name;
+    }catch(e){/* 这条源不通，换下一条 */}
+  }
+  if(!out.size)throw new Error("币安/Gate/OKX 都拉不到");
   return out;
 }
 async function tencentQuotes(refs){
@@ -1079,13 +1134,13 @@ async function refreshQuotes(manual){
   const refs=allRefs();
   const errs=[];
   try{
-    const [em,bin]=await Promise.allSettled([emQuotes(refs),binanceQuotes(refs)]);
+    const [em,bin]=await Promise.allSettled([emQuotes(refs),cryptoQuotes(refs)]);
     if(em.status==="fulfilled"){
       for(const r of refs){const q=r.secid?em.value.get(r.secid):null;if(q)state.quotes.set(refKey(r),q);}
     }else errs.push("东方财富行情拉取失败（"+(em.reason&&em.reason.message||"网络错误")+"）");
     if(bin.status==="fulfilled"){
       for(const r of refs){const q=bin.value.get(r.id);if(q)state.quotes.set(refKey(r),q);}
-    }else errs.push("币安行情拉取失败");
+    }else errs.push("数字货币行情拉取失败（币安/Gate/OKX 都没通）");
     // 东财没给到的，用腾讯脚本补
     const missing=refs.filter(r=>r.tcode&&!state.quotes.has(refKey(r)));
     if(missing.length){
@@ -1260,13 +1315,47 @@ async function sinaKlines(ref,period){
 }
 async function binanceKlines(ref,period){
   const interval={"15m":"15m","1h":"1h","4h":"4h","1d":"1d","1w":"1w"}[period];
-  const arr=await fetchJson("https://data-api.binance.vision/api/v3/klines?symbol="+encodeURIComponent(ref.id)+"&interval="+interval+"&limit=500");
+  const arr=await fetchJson("https://data-api.binance.vision/api/v3/klines?symbol="+encodeURIComponent(ref.id)+"&interval="+interval+"&limit=500",8000);
   const bars=(Array.isArray(arr)?arr:[]).map(k=>({t:Number(k[0]),o:Number(k[1]),h:Number(k[2]),l:Number(k[3]),c:Number(k[4]),v:Number(k[5])}));
   if(!bars.length)throw new Error("币安返回无K线数据");
   return bars;
 }
+async function gateKlines(ref,period){
+  const base=cryptoBase(ref);
+  if(!base)throw new Error("Gate 无此交易对");
+  const interval={"15m":"15m","1h":"1h","4h":"4h","1d":"1d","1w":"7d"}[period];
+  const arr=await fetchJson("https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair="+base+"_USDT&interval="+interval+"&limit=500",8000);
+  // Gate 每根：[秒级时间, 成交额, 收, 高, 低, 开, 成交量, 是否收盘]
+  const bars=(Array.isArray(arr)?arr:[]).map(k=>({t:Number(k[0])*1000,o:Number(k[5]),h:Number(k[3]),l:Number(k[4]),c:Number(k[2]),v:Number(k[6])}))
+    .filter(b=>Number.isFinite(b.t)&&Number.isFinite(b.c)&&b.c>0);
+  if(!bars.length)throw new Error("Gate 返回无K线数据");
+  return bars;
+}
+async function okxKlines(ref,period){
+  const base=cryptoBase(ref);
+  if(!base)throw new Error("OKX 无此交易对");
+  const bar={"15m":"15m","1h":"1H","4h":"4H","1d":"1D","1w":"1W"}[period];
+  const j=await fetchJson("https://www.okx.com/api/v5/market/candles?instId="+base+"-USDT&bar="+bar+"&limit=300",8000);
+  // OKX 每根：[毫秒时间, 开, 高, 低, 收, 量, ...]，最新在前，要倒过来
+  const bars=(j&&Array.isArray(j.data)?j.data:[]).map(k=>({t:Number(k[0]),o:Number(k[1]),h:Number(k[2]),l:Number(k[3]),c:Number(k[4]),v:Number(k[5])}))
+    .filter(b=>Number.isFinite(b.t)&&Number.isFinite(b.c)&&b.c>0).reverse();
+  if(!bars.length)throw new Error("OKX 返回无K线数据");
+  return bars;
+}
+async function cryptoKlines(ref,period){
+  const fns={"币安":binanceKlines,"Gate":gateKlines,"OKX":okxKlines};
+  const errs=[];
+  for(const name of cryptoOrder()){
+    try{
+      const bars=await fns[name](ref,period);
+      if(bars.length>=5){cryptoPref=name;return{bars,src:name};}
+      errs.push(name+"：K线太少");
+    }catch(e){errs.push(name+"："+(e&&e.message||"失败"));}
+  }
+  throw new Error(errs.join("；"));
+}
 async function fetchKlines(ref,period){
-  if(ref.kind==="binance")return{bars:await binanceKlines(ref,period),src:"币安"};
+  if(ref.kind==="binance")return cryptoKlines(ref,period);
   const tries=ref.kind==="cnfuture"
     ?[["东方财富",emKlines],["新浪",sinaKlines]]
     :[["东方财富",emKlines],["腾讯",tencentKlines],["雅虎",yahooKlines]];
@@ -1935,8 +2024,9 @@ async function doSearch(q){
     const pair=q.toUpperCase()+"USDT";
     if(!local.some(r=>r.id===pair)&&!remote.some(r=>r.id===pair)){
       try{
-        const t=await fetchJson("https://data-api.binance.vision/api/v3/ticker/price?symbol="+pair,6000);
-        if(t&&t.price)remote.push(R(pair,q.toUpperCase()+" / USDT","数字货币"));
+        const probe=R(pair,q.toUpperCase()+" / USDT","数字货币");
+        const got=await cryptoQuotes([probe]);
+        if(got.has(pair))remote.push(probe);
       }catch(e){}
     }
   }
