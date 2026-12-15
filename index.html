@@ -2118,6 +2118,7 @@ const CN_OPT_UNDER=[
   {key:"159919",name:"300ETF·深",sub:"沪深300 · 159919",secid:"0.159919",tcode:"sz159919",yahoo:"159919.SZ"},
   {key:"510500",name:"500ETF",sub:"中证500 · 510500",secid:"1.510500",tcode:"sh510500",yahoo:"510500.SS"},
   {key:"588000",name:"科创50ETF",sub:"科创50 · 588000",secid:"1.588000",tcode:"sh588000",yahoo:"588000.SS"},
+  {key:"159915",name:"创业板ETF",sub:"创业板 · 159915",secid:"0.159915",tcode:"sz159915",yahoo:"159915.SZ"},
   {key:"IO",name:"IO",sub:"沪深300股指期权 · 中金所",secid:"1.000300",tcode:"sh000300",yahoo:"000300.SS",indexName:"沪深300指数"},
   {key:"HO",name:"HO",sub:"上证50股指期权 · 中金所",secid:"1.000016",tcode:"sh000016",yahoo:"000016.SS",indexName:"上证50指数"},
   {key:"MO",name:"MO",sub:"中证1000股指期权 · 中金所",secid:"1.000852",tcode:"sh000852",yahoo:"000852.SS",indexName:"中证1000指数"},
@@ -2156,20 +2157,34 @@ function addDays(dateStr,days){
   const d=new Date(dateStr+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+days);
   return d.toISOString().slice(0,10);
 }
-// 东财编号镜像轮换（push2 主域名限流时编号镜像常可用，且带 CORS）
-const EM_OPT_HOSTS=["https://23.push2.eastmoney.com","https://48.push2.eastmoney.com",
-  "https://79.push2.eastmoney.com","https://12.push2.eastmoney.com",
-  "https://push2.eastmoney.com","https://push2delay.eastmoney.com"];
-let emOptHostIdx=0;
+// 东财编号镜像轮换：push2 对突发请求会限流掐连接，编号镜像大多可用且带 CORS。
+// 每次从上次成功的镜像起步，失败换镜像重试，成功记住该镜像优先用。
+const EM_OPT_HOSTS=[79,48,23,12,10,19,36,52,61,86]
+  .map(n=>"https://"+n+".push2.eastmoney.com")
+  .concat(["https://push2.eastmoney.com","https://push2delay.eastmoney.com"]);
+let emOptHostIdx=Math.floor(Math.random()*EM_OPT_HOSTS.length);
+let emOptGood=[]; // 最近成功过的镜像，优先试，少在死镜像上耗时间
 async function emOptJson(path,params){
   let lastErr=null;
-  for(let i=0;i<3;i++){
-    const host=EM_OPT_HOSTS[(emOptHostIdx+i)%EM_OPT_HOSTS.length];
+  // 镜像可用性分钟级翻转、常只有约 1/3 活着：先试最近可用的，再轮完整池
+  const order=[...emOptGood];
+  for(let i=0;i<EM_OPT_HOSTS.length;i++){
+    const idx=(emOptHostIdx+i)%EM_OPT_HOSTS.length;
+    if(!order.includes(idx))order.push(idx);
+  }
+  for(let i=0;i<order.length;i++){
+    const idx=order[i];
     try{
-      const j=await fetchJson(host+path+"?"+new URLSearchParams(params).toString(),12000);
-      emOptHostIdx=(emOptHostIdx+i)%EM_OPT_HOSTS.length;
+      const j=await fetchJson(EM_OPT_HOSTS[idx]+path+"?"+new URLSearchParams(params).toString(),7000);
+      if(!j||j.data==null)throw new Error("东方财富接口无数据");
+      emOptHostIdx=idx;
+      emOptGood=[idx,...emOptGood.filter(x=>x!==idx)].slice(0,4);
       return j;
-    }catch(e){lastErr=e;}
+    }catch(e){
+      lastErr=e;
+      emOptGood=emOptGood.filter(x=>x!==idx);
+      if(i<order.length-1)await sleep(Math.min(300*(i+1),900));
+    }
   }
   throw lastErr||new Error("东方财富接口无响应");
 }
@@ -2189,25 +2204,37 @@ async function fetchCnOptions(force){
     const base={pz:"100",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",
       fltt:"2",invt:"2",fid:"f5",fs:"m:10,m:12",
       fields:"f2,f3,f5,f12,f13,f14,f31,f32,f33,f34,f108,f161,f162"};
-    const first=await emOptJson("/api/qt/clist/get",{...base,pn:"1"});
+    let first;
+    try{
+      first=await emOptJson("/api/qt/clist/get",{...base,pn:"1"});
+    }catch(e){
+      // 第一页都拉不到：不整链抛错，中金所链若拉到仍可看，页面给中文提示
+      return{data:{diff:[]},failed:true};
+    }
     const total=Number(first&&first.data&&first.data.total)||0;
     const pages=Math.min(30,Math.ceil(total/100));
     const diffs=[first&&first.data&&first.data.diff];
+    let skipped=0;
     for(let pn=2;pn<=pages;pn++){
       await sleep(350);
-      const j=await emOptJson("/api/qt/clist/get",{...base,pn:String(pn)});
-      diffs.push(j&&j.data&&j.data.diff);
+      try{
+        const j=await emOptJson("/api/qt/clist/get",{...base,pn:String(pn)});
+        diffs.push(j&&j.data&&j.data.diff);
+      }catch(e){skipped++;} // 单页重试后仍失败就跳过，用已拉到的数据渲染
     }
-    return{data:{diff:diffs.flatMap(d=>Array.isArray(d)?d:d?Object.values(d):[])}};
+    return{data:{diff:diffs.flatMap(d=>Array.isArray(d)?d:d?Object.values(d):[])},
+      partial:skipped>0,skipped,pages};
   })();
   // 中金所 IO/HO/MO 全链
   const cffexP=fetchJson("https://futsseapi.eastmoney.com/list/option/221?"+new URLSearchParams({
     orderBy:"zdf",sort:"desc",pageSize:"20000",pageIndex:"0",
     token:"58b2fa8f54638b60b87d69b31969089c",
     field:"dm,sc,name,p,zde,zdf,vol,ccl,xqj,syr"}).toString(),15000).catch(()=>null);
-  // 标的现价
-  const spotP=emOptJson("/api/qt/ulist.np/get",{ut:EM_UT,fltt:"2",invt:"2",
-    fields:"f2,f3,f12,f13",secids:CN_OPT_UNDER.map(u=>u.secid).join(",")}).catch(()=>null);
+  // 标的现价（错开 400ms 再发，避免和第一页同瞬间突发被限流）
+  const spotP=(async()=>{await sleep(400);
+    return emOptJson("/api/qt/ulist.np/get",{ut:EM_UT,fltt:"2",invt:"2",
+      fields:"f2,f3,f12,f13",secids:CN_OPT_UNDER.map(u=>u.secid).join(",")});
+  })().catch(()=>null);
   const [etfJ,cffexJ,spotJ]=await Promise.all([etfP,cffexP,spotP]);
   const spots=new Map();
   const sdiff=spotJ&&spotJ.data&&spotJ.data.diff;
@@ -2215,6 +2242,8 @@ async function fetchCnOptions(force){
     spots.set(it.f13+"."+it.f12,{price:posOrNull(it.f2),changePct:numOrNull(it.f3)});
   }
   const chains=new Map();
+  const etfNote=etfJ&&etfJ.partial
+    ?" · 本次有 "+etfJ.skipped+" 页合约未拉到，为部分数据，点「重拉」可补全":"";
   for(const u of CN_OPT_UNDER){
     const spot=spots.get(u.secid)||{};
     chains.set(u.key,{key:u.key,symbol:u.key,
@@ -2223,7 +2252,7 @@ async function fetchCnOptions(force){
       multiplier:/^(IO|HO|MO)$/.test(u.key)?100:10000,currency:"¥",
       sourceLabel:/^(IO|HO|MO)$/.test(u.key)
         ?"东方财富 · 中金所股指期权（每点100元，无买卖盘口）"
-        :"东方财富 · ETF期权（每张合约对应10000份ETF）",
+        :"东方财富 · ETF期权（每张合约对应10000份ETF）"+etfNote,
       expiries:new Map()});
   }
   const expiryOf=(chain,value,label,date,days)=>{
@@ -2237,7 +2266,8 @@ async function fetchCnOptions(force){
     if(name==="50ETF")return "510050";
     if(name==="300ETF")return market===12?"159919":"510300";
     if(name==="500ETF")return "510500";
-    if(name==="科创50ETF")return "588000";
+    if(name==="科创50ETF"||name==="科创板50")return "588000";
+    if(name==="创业板ETF")return "159915";
     return null;
   };
   for(const it of etfRows){
@@ -2280,9 +2310,12 @@ async function fetchCnOptions(force){
       .sort((a,b)=>(a.days!=null?a.days:9999)-(b.days!=null?b.days:9999));
     if(chain.expiries.length)anyRows=true;
   }
-  if(!anyRows)throw new Error("东方财富未返回期权合约数据");
+  if(!anyRows)throw new Error("东方财富期权接口暂时连不上（可能被限流），稍等十几秒点「重试」再拉。");
   optState.cnChains=chains;
   optState.cnAt=Date.now();
+  // ETF 链没拉到但中金所链拉到了：ETF 页空状态给中文提示，不裸露英文报错
+  optState.cnError=etfJ&&etfJ.failed
+    ?"东方财富 ETF 期权接口暂时连不上（可能被限流），稍等十几秒点「重拉」重试；IO/HO/MO 可先看。":"";
 }
 const MONTHS_EN={January:"01",February:"02",March:"03",April:"04",May:"05",June:"06",
   July:"07",August:"08",September:"09",October:"10",November:"11",December:"12"};
@@ -2816,16 +2849,22 @@ function bindOptions(ctx){
   if(target)target.onchange=()=>{optState.targetInput=target.value;renderOptions();};
 }
 let optLoadSeq=0;
+function optErrText(e){
+  const m=e&&e.message?String(e.message):"";
+  if(!m||/failed to fetch|network|abort|load failed/i.test(m))
+    return "网络请求没成功（数据源可能限流或被浏览器拦截），稍等十几秒点「重试」再拉。";
+  return m;
+}
 async function loadOptions(force){
   const seq=++optLoadSeq;
   optState.loading=true;
   if(!optCtx())renderOptions();
   try{
-    if(optState.tab==="cn"){await fetchCnOptions(force);optState.cnError="";}
+    if(optState.tab==="cn"){optState.cnError="";await fetchCnOptions(force);}
     else{await fetchUsOptions(optState.usSymbol,force);optState.usError="";}
   }catch(e){
-    if(optState.tab==="cn")optState.cnError=e&&e.message||"加载失败";
-    else optState.usError=e&&e.message||"加载失败";
+    if(optState.tab==="cn")optState.cnError=optErrText(e);
+    else optState.usError=optErrText(e);
   }finally{
     if(seq===optLoadSeq){optState.loading=false;renderOptions();}
   }
