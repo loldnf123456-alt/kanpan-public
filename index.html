@@ -154,6 +154,20 @@ table.chain tr.itm{background:rgba(53,196,255,.05)}
 table.chain tbody tr[data-opt-row]{cursor:pointer}
 table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
 .klink{color:var(--blue);font-size:11px;font-weight:700;white-space:nowrap}
+#random .head .meta{white-space:normal}
+#randAgain{background:var(--accent);color:var(--on-accent);font-weight:700}
+#randAgain:disabled{opacity:.55;cursor:default}
+.randgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.randcard{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;cursor:pointer;min-width:0}
+.randcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.randcard .nm{display:flex;align-items:center;gap:6px;min-width:0}
+.randcard .nm b{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.randcard .code{font-size:12px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.randcard .pr{font-size:20px;font-weight:800;margin-top:8px;white-space:nowrap}
+.randcard .pc{font-size:14px;font-weight:700;margin-top:2px}
+.randcard .watchbtn{display:block;width:100%;margin-top:10px;font-size:13px;font-weight:700}
+.randcard .watchbtn.on{color:var(--accent);border:1px solid var(--accent);background:transparent}
+.randnote{font-size:12px;color:var(--dim);line-height:1.65;margin-top:10px}
 </style>
 </head>
 <body>
@@ -168,7 +182,7 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
     <button id="refreshBtn" type="button">⟳ 刷新</button>
   </div>
   <nav class="navchips">
-    <a href="#quotes">行情</a><a href="#detail">K线</a><a href="#us">美股专版</a><a href="#options">期权</a><a href="#themes">题材榜</a><a href="#boards">涨跌·放量</a><a href="#news">快讯</a><a href="#dragon">龙虎榜</a>
+    <a href="#quotes">行情</a><a href="#detail">K线</a><a href="#us">美股专版</a><a href="#options">期权</a><a href="#random">随机</a><a href="#themes">题材榜</a><a href="#boards">涨跌·放量</a><a href="#news">快讯</a><a href="#dragon">龙虎榜</a>
   </nav>
 </div>
 <div class="wrap">
@@ -229,6 +243,15 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
     <div id="optionsBody"><div class="empty">期权链加载中…</div></div>
   </section>
 
+  <section class="panel" id="random">
+    <div class="head"><h2>随机选股</h2><span class="meta" id="randMeta">随机抽 5 只 · 点卡片看 K 线</span><span class="sp"></span>
+    <button type="button" id="randAgain">再抽一次</button></div>
+    <div class="tabs" id="randTabs" role="tablist" aria-label="随机选股市场"></div>
+    <div class="randgrid" id="randGrid"><div class="empty">随机抽取中…</div></div>
+    <p class="err" id="randErr" hidden></p>
+    <p class="randnote">随机口径：从东方财富全市场股票列表里随机分页抽样，每次结果都不同。A股剔除 ST / 退市 / 停牌及 1 元以下，美股剔除 1 美元以下及 ETF / 权证 / 优先股，港股剔除 0.5 港元以下及窝轮；抽到无行情的自动重抽补齐 5 只。随机选股仅供看盘娱乐、不构成投资建议；只看盘不真交易。</p>
+  </section>
+
   <section class="panel" id="themes">
     <div class="head"><h2>A股题材涨幅榜</h2><span class="meta">概念板块 · 点开看成分股</span><span class="sp"></span>
     <button type="button" id="themeReload">重拉</button></div>
@@ -262,7 +285,7 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
   </section>
 
   <footer>
-    数据源：东方财富（A股/港股/美股/期货/板块/龙虎榜/快讯/中金所股指期权/期权标的与中国合约K线）、新浪（中国ETF期权链经只读代理、合约日K备用）、币安（数字货币）、腾讯（备用）、Nasdaq/CBOE（美股期权链，浏览器直连受限时如实显示暂无）、Yahoo 经只读代理（美股合约日/周K）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
+    数据源：东方财富（A股/港股/美股/期货/板块/随机选股/龙虎榜/快讯/中金所股指期权/期权标的与中国合约K线）、新浪（中国ETF期权链经只读代理、合约日K备用）、币安（数字货币）、腾讯（备用）、Nasdaq/CBOE（美股期权链，浏览器直连受限时如实显示暂无）、Yahoo 经只读代理（美股合约日/周K）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
     本页只看盘、不下单、不连任何交易账户；自选只存在你这台设备的浏览器里。行情可能延迟或中断，以交易所为准。
   </footer>
 </div>
@@ -1201,7 +1224,7 @@ function renderQuotes(){
 function toggleWatch(r){
   if(isWatched(r))state.watch=state.watch.filter(w=>refKey(w)!==refKey(r));
   else state.watch.push({id:r.id,name:r.name,market:r.market,secid:r.secid,tcode:r.tcode,yahoo:r.yahoo,kind:r.kind});
-  saveWatch();renderTabs();renderQuotes();renderSelHead();
+  saveWatch();renderTabs();renderQuotes();renderSelHead();renderRandom();
 }
 function renderSelHead(){
   const r=state.selected;if(!r)return;
@@ -3310,6 +3333,171 @@ async function loadOptions(force){
     if(seq===optLoadSeq){optState.loading=false;renderOptions();}
   }
 }
+// ---------- 随机选股：东财全市场列表随机分页抽样（浏览器直连，编号镜像轮换） ----------
+// clist 与涨跌榜同接口同 CORS；fs 口径：A股同涨跌榜，美股 m:105/106/107（纳/纽/美交所），
+// 港股 m:116+t:3/t:4。按代码排序分页，随机抽一页再在页内洗牌取股，每只被抽中概率近似相等。
+const RAND_POOLS=[["mix","混合（A股+美股）"],["a","A股"],["us","美股"],["hk","港股"]];
+const RAND_FS={
+  "A股":{fs:"m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23",approxTotal:5400,cur:"¥"},
+  "美股":{fs:"m:105,m:106,m:107",approxTotal:9000,cur:"$"},
+  "港股":{fs:"m:116+t:3,m:116+t:4",approxTotal:2600,cur:"HK$"},
+};
+const randState={pool:"mix",items:[],loading:false,seq:0,totals:{}};
+function randShuffle(arr){
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}
+  return arr;
+}
+function randParse(it,market){
+  const code=String(it.f12||"").trim(),name=String(it.f14||"").trim();
+  const price=Number(it.f2),chg=Number(it.f3),vol=Number(it.f5),mkt=String(it.f13||"");
+  // 无现价/无涨跌/零成交 = 停牌或无行情，直接剔除，靠重抽补齐
+  if(!code||!name||!(price>0)||!Number.isFinite(chg)||!(vol>0))return null;
+  let ref=null;
+  if(market==="A股"){
+    if(!/^\d{6}$/.test(code)||/ST|退/.test(name)||price<1)return null;
+    ref=aRefOf(code,name);
+  }else if(market==="美股"){
+    if(!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(code)||price<1)return null;
+    if(/ETF|ETN|基金|权证|优先股/.test(name))return null;
+    ref=R(code,name,"美股",(mkt||"105")+"."+code,"us"+code,code);
+  }else{
+    if(!/^\d{5}$/.test(code)||price<0.5||/购|沽/.test(name))return null;
+    const id4=code.replace(/^0+/,"").padStart(4,"0")+".HK";
+    ref=R(id4,name,"港股","116."+code,"hk"+code,id4);
+  }
+  return{ref,code,market,price,chg,cur:RAND_FS[market].cur};
+}
+async function randPage(market){
+  const cfg=RAND_FS[market],pz=100;
+  for(let attempt=0;attempt<3;attempt++){
+    const total=randState.totals[market]||cfg.approxTotal;
+    const pages=Math.max(1,Math.ceil(total/pz));
+    const pn=1+Math.floor(Math.random()*pages);
+    const j=await emOptJson("/api/qt/clist/get",{
+      ut:EM_UT,pn:String(pn),pz:String(pz),po:"1",np:"1",fltt:"2",invt:"2",
+      fid:"f12",fs:cfg.fs,fields:"f2,f3,f5,f12,f13,f14",
+    },10);
+    const realTotal=Number(j.data&&j.data.total);
+    if(Number.isFinite(realTotal)&&realTotal>0)randState.totals[market]=realTotal;
+    const diff=j.data&&j.data.diff;
+    const arr=Array.isArray(diff)?diff:diff?Object.values(diff):[];
+    const items=arr.map(it=>randParse(it,market)).filter(Boolean);
+    if(items.length)return randShuffle(items);
+    // 抽到超出总页数的空页（估算总数偏大）或整页无行情：用真实总数重抽一页
+  }
+  return[];
+}
+function renderRandTabs(){
+  $("#randTabs").innerHTML=RAND_POOLS.map(([v,label])=>
+    '<button type="button" role="tab" data-rand-pool="'+v+'" class="'+(randState.pool===v?"on":"")+'"'+(randState.loading?" disabled":"")+">"+label+"</button>").join("");
+  for(const b of $("#randTabs").querySelectorAll("[data-rand-pool]"))b.onclick=()=>{
+    if(randState.loading||randState.pool===b.dataset.randPool)return;
+    randState.pool=b.dataset.randPool;renderRandTabs();drawRandom();
+  };
+}
+function renderRandom(){
+  const grid=$("#randGrid");if(!grid)return;
+  if(!randState.items.length){
+    if(!randState.loading)grid.innerHTML='<div class="empty">点「再抽一次」随机抽 5 只股票</div>';
+    return;
+  }
+  grid.innerHTML=randState.items.map((it,i)=>{
+    const q=state.quotes.get(refKey(it.ref));
+    const price=q?q.price:it.price,chg=q&&q.changePct!=null?q.changePct:it.chg;
+    const watched=isWatched(it.ref);
+    return '<div class="randcard" data-rand="'+i+'" role="button" tabindex="0" aria-label="查看 '+esc(it.ref.name)+' K线">'
+      +'<div class="nm"><b>'+esc(it.ref.name)+'</b><span class="tag">'+esc(it.market)+"</span></div>"
+      +'<div class="code num">'+esc(it.code)+"</div>"
+      +'<div class="pr num '+pctCls(chg)+'">'+esc(it.cur)+priceTxt(price)+"</div>"
+      +'<div class="pc num '+pctCls(chg)+'">'+pctTxt(chg)+"</div>"
+      +'<button type="button" class="watchbtn'+(watched?" on":"")+'" data-rand-watch="'+i+'">'
+      +(watched?"★ 已加入自选":"＋ 加入自选")+"</button></div>";
+  }).join("");
+  for(const card of grid.querySelectorAll("[data-rand]")){
+    const open=e=>{
+      if(e.target.closest("[data-rand-watch]"))return;
+      const it=randState.items[Number(card.dataset.rand)];
+      if(it)selectRef(it.ref,true);
+    };
+    card.onclick=open;
+    card.onkeydown=e=>{
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();open(e);}
+    };
+  }
+  for(const b of grid.querySelectorAll("[data-rand-watch]"))b.onclick=()=>{
+    const it=randState.items[Number(b.dataset.randWatch)];
+    if(it)toggleWatch(it.ref);
+  };
+}
+async function drawRandom(){
+  if(randState.loading)return;
+  const seq=++randState.seq;
+  randState.loading=true;
+  const again=$("#randAgain");
+  again.disabled=true;again.textContent="抽取中…";
+  renderRandTabs();
+  if(!randState.items.length)$("#randGrid").innerHTML='<div class="empty">随机抽取中…（从全市场列表随机分页）</div>';
+  const markets=randState.pool==="mix"?["A股","美股"]
+    :[RAND_POOLS.find(([v])=>v===randState.pool)[1]];
+  const prev=new Set(randState.items.map(it=>it.ref.secid));
+  const picked=[],seen=new Set(),errs=[];
+  try{
+    for(let round=0;round<3&&picked.length<5;round++){
+      const settled=await Promise.allSettled(markets.map(m=>randPage(m)));
+      if(seq!==randState.seq)return;
+      const cand=[];
+      settled.forEach((s,i)=>{
+        if(s.status==="fulfilled")cand.push(...s.value);
+        else if(round===0)errs.push(markets[i]+"源拉取失败（"+(s.reason&&s.reason.message||"网络错误")+"）");
+      });
+      if(!cand.length&&picked.length===0)break;
+      randShuffle(cand);
+      // 先避开上一批，保证「再抽一次」换一批；不够再允许重复补齐
+      for(const avoidPrev of [true,false]){
+        for(const it of cand){
+          if(picked.length>=5)break;
+          if(seen.has(it.ref.secid))continue;
+          if(avoidPrev&&prev.has(it.ref.secid))continue;
+          seen.add(it.ref.secid);picked.push(it);
+        }
+      }
+    }
+    if(seq!==randState.seq)return;
+    if(!picked.length)throw new Error(errs.join("；")||"随机池返回无可用行情");
+    randState.items=picked;
+    for(const it of picked){
+      state.quotes.set(refKey(it.ref),{price:it.price,changePct:it.chg,high:null,low:null,volume:null,src:"东方财富"});
+    }
+    const now=new Date();
+    $("#randMeta").textContent="已抽 "+picked.length+" 只 · "+now.toLocaleTimeString("zh-CN",{hour12:false})+" 行情 · 点卡片看 K 线";
+    const errEl=$("#randErr");
+    const notes=[...errs];
+    if(picked.length<5)notes.push("本次只补齐 "+picked.length+" 只，点「再抽一次」再试");
+    if(notes.length){errEl.hidden=false;errEl.textContent=notes.join("；")+"。";}
+    else errEl.hidden=true;
+    renderRandom();
+  }catch(e){
+    if(seq!==randState.seq)return;
+    const errEl=$("#randErr");errEl.hidden=false;
+    errEl.textContent="随机选股拉取失败（"+(e&&e.message||"网络错误")+"），稍等十几秒点「再抽一次」重试。";
+    if(!randState.items.length){
+      $("#randGrid").innerHTML='<div class="empty">暂无随机结果<br><button type="button" id="randRetry" style="margin-top:8px">重试抽 5 只</button></div>';
+      const retry=$("#randRetry");if(retry)retry.onclick=drawRandom;
+    }
+  }finally{
+    if(seq===randState.seq){
+      randState.loading=false;
+      again.disabled=false;again.textContent="再抽一次";
+      renderRandTabs();
+    }
+  }
+}
+function initRandom(){
+  renderRandTabs();
+  $("#randAgain").onclick=drawRandom;
+  setTimeout(drawRandom,4200);
+}
+
 // ---------- 初始化 ----------
 function init(){
   renderTabs();
@@ -3360,6 +3548,7 @@ function init(){
     if(!e.target.closest(".searchbox"))$("#searchResults").hidden=true;
   });
   initChartGestures();
+  initRandom();
   renderSelHead();
   renderQuotes();
   renderUs();
