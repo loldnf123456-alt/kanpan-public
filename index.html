@@ -2194,128 +2194,142 @@ function optGroupRows(map,strike,side,contract){
   if(!existing||(contract.openInterest||0)>(existing.openInterest||0))row[side]=contract;
   map.set(strike,row);
 }
-async function fetchCnOptions(force){
-  if(!force&&optState.cnChains&&Date.now()-optState.cnAt<60000)return;
+// 中国 ETF 期权链走新浪 hq.sinajs.cn（AKShare option_sse_*_sina 同源接口），
+// 经 Cloudflare Worker 只读白名单代理（服务端带新浪 Referer，浏览器直连被 Referer 校验挡；
+// 东财分页全链在用户端被限流故弃用）。
+// OP_UP_/OP_DOWN_<标的><YYMM> 给合约代码表，CON_OP_<代码> 批量给量价/行权价/到期日。
+const OPT_PROXY="https://kanpan-opt-proxy.kanpan-opt.workers.dev/?list=";
+async function sinaHq(codes){
+  const resp=await fetch(OPT_PROXY+codes.join(","),{cache:"no-store"});
+  if(!resp.ok)throw new Error("期权代理接口 HTTP "+resp.status);
+  const buf=await resp.arrayBuffer();
+  const text=new TextDecoder("gb18030").decode(buf);
+  const out=new Map();
+  const re=/hq_str_([A-Za-z0-9_]+)="([^"]*)"/g;
+  let m;
+  while((m=re.exec(text))!==null){ if(m[2])out.set(m[1],m[2]); }
+  return out;
+}
+async function fetchCnEtfChain(u){
   const today=bjToday();
   const curYear=Number(today.slice(0,4)),curMonth=Number(today.slice(5,7));
-  // ETF 期权全链：m:10 上交所 + m:12 深交所；f161 行权价 f162 剩余天数 f108 持仓量 f31/f33 买一/卖一
-  const etfP=(async()=>{
-    // clist 每页上限 100 条，按 total 分页拉全（上交所+深交所约一千余合约）
-    const base={pz:"100",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",
-      fltt:"2",invt:"2",fid:"f5",fs:"m:10,m:12",
-      fields:"f2,f3,f5,f12,f13,f14,f31,f32,f33,f34,f108,f161,f162"};
-    let first;
-    try{
-      first=await emOptJson("/api/qt/clist/get",{...base,pn:"1"});
-    }catch(e){
-      // 第一页都拉不到：不整链抛错，中金所链若拉到仍可看，页面给中文提示
-      return{data:{diff:[]},failed:true};
+  // 到期月候选：未来 8 个月逐个探，空的自动跳过（实际挂牌 4 个月）
+  const months=[];
+  for(let i=0;i<8;i++){
+    const y=curYear+Math.floor((curMonth-1+i)/12),m=(curMonth-1+i)%12+1;
+    months.push({y,m,yymm:String(y).slice(2)+String(m).padStart(2,"0")});
+  }
+  const listCodes=[];
+  for(const mo of months)listCodes.push("OP_UP_"+u.key+mo.yymm,"OP_DOWN_"+u.key+mo.yymm);
+  const lists=await sinaHq(listCodes);
+  const jobs=[]; // {month,side,code}
+  for(const mo of months){
+    for(const [pre,side] of [["OP_UP_","call"],["OP_DOWN_","put"]]){
+      const raw=lists.get(pre+u.key+mo.yymm)||"";
+      for(const code of raw.split(",").map(s=>s.trim()).filter(s=>s.startsWith("CON_OP_")))
+        jobs.push({mo,side,code});
     }
-    const total=Number(first&&first.data&&first.data.total)||0;
-    const pages=Math.min(30,Math.ceil(total/100));
-    const diffs=[first&&first.data&&first.data.diff];
-    let skipped=0;
-    for(let pn=2;pn<=pages;pn++){
-      await sleep(350);
-      try{
-        const j=await emOptJson("/api/qt/clist/get",{...base,pn:String(pn)});
-        diffs.push(j&&j.data&&j.data.diff);
-      }catch(e){skipped++;} // 单页重试后仍失败就跳过，用已拉到的数据渲染
+  }
+  if(!jobs.length)throw new Error("新浪期权接口暂无"+u.name+"合约数据，稍等十几秒点「重试」再拉。");
+  const quotes=new Map();
+  for(let i=0;i<jobs.length;i+=80){
+    const chunk=jobs.slice(i,i+80).map(j=>j.code);
+    const got=await sinaHq(chunk);
+    for(const [k,v] of got)quotes.set(k,v);
+  }
+  // 标的现价同走新浪脚本
+  let spot=null,spotChangePct=null;
+  try{
+    const s=await sinaHq([u.tcode]);
+    const f=(s.get(u.tcode)||"").split(",");
+    spot=posOrNull(f[3]);
+    const prev=posOrNull(f[2]);
+    if(spot!=null&&prev)spotChangePct=(spot-prev)/prev*100;
+  }catch(e){}
+  const expiriesMap=new Map();
+  for(const job of jobs){
+    const raw=quotes.get(job.code);
+    if(!raw)continue;
+    const f=raw.split(",");
+    const strike=posOrNull(f[7]);
+    if(strike==null)continue;
+    const value=job.mo.yymm;
+    let exp=expiriesMap.get(value);
+    if(!exp){
+      exp={value,label:job.mo.y+"年"+job.mo.m+"月",
+        date:/^\d{4}-\d{2}-\d{2}$/.test(f[46]||"")?f[46]:null,
+        days:numOrNull(f[47]),rowsMap:new Map()};
+      expiriesMap.set(value,exp);
     }
-    return{data:{diff:diffs.flatMap(d=>Array.isArray(d)?d:d?Object.values(d):[])},
-      partial:skipped>0,skipped,pages};
-  })();
-  // 中金所 IO/HO/MO 全链
-  const cffexP=fetchJson("https://futsseapi.eastmoney.com/list/option/221?"+new URLSearchParams({
+    optGroupRows(exp.rowsMap,strike,job.side,{
+      code:job.code.replace("CON_OP_",""),name:f[37]||"",
+      last:posOrNull(f[2]),bid:posOrNull(f[22])||posOrNull(f[1]),
+      ask:posOrNull(f[20])||posOrNull(f[3]),
+      volume:numOrNull(f[41]),openInterest:numOrNull(f[5]),
+      changePct:numOrNull(f[6])});
+  }
+  const expiries=[...expiriesMap.values()]
+    .map(e=>({value:e.value,label:e.label,date:e.date,days:e.days,
+      rows:[...e.rowsMap.values()].sort((a,b)=>a.strike-b.strike)}))
+    .filter(e=>e.rows.length)
+    .sort((a,b)=>(a.days!=null?a.days:9999)-(b.days!=null?b.days:9999));
+  if(!expiries.length)throw new Error("新浪期权接口暂无"+u.name+"合约数据，稍等十几秒点「重试」再拉。");
+  return{key:u.key,symbol:u.key,name:u.name+"期权",spot,spotChangePct,
+    multiplier:10000,currency:"¥",
+    sourceLabel:"新浪财经 · ETF期权（每张合约对应10000份ETF）",expiries};
+}
+async function fetchCnCffexChain(u){
+  const today=bjToday();
+  const j=await fetchJson("https://futsseapi.eastmoney.com/list/option/221?"+new URLSearchParams({
     orderBy:"zdf",sort:"desc",pageSize:"20000",pageIndex:"0",
     token:"58b2fa8f54638b60b87d69b31969089c",
-    field:"dm,sc,name,p,zde,zdf,vol,ccl,xqj,syr"}).toString(),15000).catch(()=>null);
-  // 标的现价（错开 400ms 再发，避免和第一页同瞬间突发被限流）
-  const spotP=(async()=>{await sleep(400);
-    return emOptJson("/api/qt/ulist.np/get",{ut:EM_UT,fltt:"2",invt:"2",
-      fields:"f2,f3,f12,f13",secids:CN_OPT_UNDER.map(u=>u.secid).join(",")});
-  })().catch(()=>null);
-  const [etfJ,cffexJ,spotJ]=await Promise.all([etfP,cffexP,spotP]);
-  const spots=new Map();
-  const sdiff=spotJ&&spotJ.data&&spotJ.data.diff;
-  for(const it of (Array.isArray(sdiff)?sdiff:sdiff?Object.values(sdiff):[])){
-    spots.set(it.f13+"."+it.f12,{price:posOrNull(it.f2),changePct:numOrNull(it.f3)});
-  }
-  const chains=new Map();
-  const etfNote=etfJ&&etfJ.partial
-    ?" · 本次有 "+etfJ.skipped+" 页合约未拉到，为部分数据，点「重拉」可补全":"";
-  for(const u of CN_OPT_UNDER){
-    const spot=spots.get(u.secid)||{};
-    chains.set(u.key,{key:u.key,symbol:u.key,
-      name:u.indexName?u.sub.split(" · ")[0]+"（"+u.indexName+"）":u.name+"期权",
-      spot:spot.price||null,spotChangePct:spot.changePct!=null?spot.changePct:null,
-      multiplier:/^(IO|HO|MO)$/.test(u.key)?100:10000,currency:"¥",
-      sourceLabel:/^(IO|HO|MO)$/.test(u.key)
-        ?"东方财富 · 中金所股指期权（每点100元，无买卖盘口）"
-        :"东方财富 · ETF期权（每张合约对应10000份ETF）"+etfNote,
-      expiries:new Map()});
-  }
-  const expiryOf=(chain,value,label,date,days)=>{
-    let e=chain.expiries.get(value);
-    if(!e){e={value,label,date,days,rowsMap:new Map()};chain.expiries.set(value,e);}
-    return e;
-  };
-  const diff=etfJ&&etfJ.data&&etfJ.data.diff;
-  const etfRows=Array.isArray(diff)?diff:diff?Object.values(diff):[];
-  const nameToKey=(name,market)=>{
-    if(name==="50ETF")return "510050";
-    if(name==="300ETF")return market===12?"159919":"510300";
-    if(name==="500ETF")return "510500";
-    if(name==="科创50ETF"||name==="科创板50")return "588000";
-    if(name==="创业板ETF")return "159915";
-    return null;
-  };
-  for(const it of etfRows){
-    const m=String(it.f14||"").match(/^(.+?)(购|沽)(\d{1,2})月(\d+)(A?)$/);
-    if(!m)continue;
-    const key=nameToKey(m[1],Number(it.f13));
-    const strike=posOrNull(it.f161);
-    if(!key||strike==null)continue;
-    const month=Number(m[3]);
-    const year=month<curMonth?curYear+1:curYear;
-    const days=numOrNull(it.f162);
-    const value=String(year).slice(2)+String(month).padStart(2,"0");
-    const exp=expiryOf(chains.get(key),value,year+"年"+month+"月",
-      days!=null?addDays(today,Math.round(days)):null,days);
-    optGroupRows(exp.rowsMap,strike,m[2]==="购"?"call":"put",{
-      code:String(it.f12||""),name:String(it.f14||""),
-      last:posOrNull(it.f2),bid:posOrNull(it.f31),ask:posOrNull(it.f33),
-      volume:numOrNull(it.f5),openInterest:numOrNull(it.f108),changePct:numOrNull(it.f3)});
-  }
-  const cffexList=cffexJ&&Array.isArray(cffexJ.list)?cffexJ.list:[];
-  for(const it of cffexList){
-    const m=String(it.dm||"").match(/^(IO|HO|MO)(\d{4})-([CP])-(\d+(?:\.\d+)?)$/);
+    field:"dm,sc,name,p,zde,zdf,vol,ccl,xqj,syr"}).toString(),15000);
+  const expiriesMap=new Map();
+  for(const it of (j&&Array.isArray(j.list)?j.list:[])){
+    const m=String(it.dm||"").match(new RegExp("^"+u.key+"(\\d{4})-([CP])-(\\d+(?:\\.\\d+)?)$"));
     const strike=posOrNull(it.xqj);
     if(!m||strike==null)continue;
-    const yymm=m[2],year=2000+Number(yymm.slice(0,2)),month=Number(yymm.slice(2,4));
+    const yymm=m[1],year=2000+Number(yymm.slice(0,2)),month=Number(yymm.slice(2,4));
     const days=numOrNull(it.syr);
-    const exp=expiryOf(chains.get(m[1]),yymm,year+"年"+month+"月",
-      days!=null?addDays(today,Math.round(days)):null,days);
-    optGroupRows(exp.rowsMap,strike,m[3]==="C"?"call":"put",{
+    let exp=expiriesMap.get(yymm);
+    if(!exp){exp={value:yymm,label:year+"年"+month+"月",
+      date:days!=null?addDays(today,Math.round(days)):null,days,rowsMap:new Map()};
+      expiriesMap.set(yymm,exp);}
+    optGroupRows(exp.rowsMap,strike,m[2]==="C"?"call":"put",{
       code:String(it.dm||""),name:String(it.name||""),
       last:posOrNull(it.p),bid:null,ask:null,
       volume:numOrNull(it.vol),openInterest:numOrNull(it.ccl),changePct:numOrNull(it.zdf)});
   }
-  let anyRows=false;
-  for(const chain of chains.values()){
-    chain.expiries=[...chain.expiries.values()]
-      .map(e=>({value:e.value,label:e.label,date:e.date,days:e.days,
-        rows:[...e.rowsMap.values()].sort((a,b)=>a.strike-b.strike)}))
-      .filter(e=>e.rows.length)
-      .sort((a,b)=>(a.days!=null?a.days:9999)-(b.days!=null?b.days:9999));
-    if(chain.expiries.length)anyRows=true;
-  }
-  if(!anyRows)throw new Error("东方财富期权接口暂时连不上（可能被限流），稍等十几秒点「重试」再拉。");
-  optState.cnChains=chains;
+  const expiries=[...expiriesMap.values()]
+    .map(e=>({value:e.value,label:e.label,date:e.date,days:e.days,
+      rows:[...e.rowsMap.values()].sort((a,b)=>a.strike-b.strike)}))
+    .filter(e=>e.rows.length)
+    .sort((a,b)=>(a.days!=null?a.days:9999)-(b.days!=null?b.days:9999));
+  if(!expiries.length)throw new Error("中金所"+u.key+"期权接口暂无数据，稍等十几秒点「重试」再拉。");
+  let spot=null,spotChangePct=null;
+  try{
+    const s=await sinaHq([u.tcode]);
+    const f=(s.get(u.tcode)||"").split(",");
+    spot=posOrNull(f[3]);
+    const prev=posOrNull(f[2]);
+    if(spot!=null&&prev)spotChangePct=(spot-prev)/prev*100;
+  }catch(e){}
+  return{key:u.key,symbol:u.key,name:u.sub.split(" · ")[0]+"（"+u.indexName+"）",
+    spot,spotChangePct,multiplier:100,currency:"¥",
+    sourceLabel:"东方财富 · 中金所股指期权（每点100元，无买卖盘口）",expiries};
+}
+// 按标的懒加载+缓存：点哪个拉哪个，不再一上来拉全市场
+async function fetchCnOptions(force){
+  const key=optState.cnKey;
+  if(!optState.cnChains)optState.cnChains=new Map();
+  const cached=optState.cnChains.get(key);
+  if(!force&&cached&&Date.now()-cached.at<60000)return;
+  const u=CN_OPT_UNDER.find(x=>x.key===key);
+  const chain=/^(IO|HO|MO)$/.test(key)?await fetchCnCffexChain(u):await fetchCnEtfChain(u);
+  chain.at=Date.now();
+  optState.cnChains.set(key,chain);
   optState.cnAt=Date.now();
-  // ETF 链没拉到但中金所链拉到了：ETF 页空状态给中文提示，不裸露英文报错
-  optState.cnError=etfJ&&etfJ.failed
-    ?"东方财富 ETF 期权接口暂时连不上（可能被限流），稍等十几秒点「重拉」重试；IO/HO/MO 可先看。":"";
+  optState.cnError="";
 }
 const MONTHS_EN={January:"01",February:"02",March:"03",April:"04",May:"05",June:"06",
   July:"07",August:"08",September:"09",October:"10",November:"11",December:"12"};
@@ -2754,7 +2768,7 @@ function bindOptions(ctx){
   };
   for(const b of body.querySelectorAll("[data-opt-cn]"))b.onclick=()=>{
     optState.cnKey=b.dataset.optCn;optState.cnExpiry="";optState.legsChainKey="";
-    renderOptions();
+    renderOptions();loadOptions(false);
   };
   for(const b of body.querySelectorAll("[data-opt-us]"))b.onclick=()=>{
     optState.usSymbol=b.dataset.optUs;optState.usExpiry="";optState.legsChainKey="";
