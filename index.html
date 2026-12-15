@@ -140,6 +140,20 @@ table.chain tr.itm{background:rgba(53,196,255,.05)}
 .warn{color:#ffb3bc}
 #options .head .meta{white-space:normal}
 .opthead .meta{white-space:normal}
+.optk{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:#0d131a;padding:10px}
+.optk-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.optk-head b{font-size:14px}
+.optk-head .sp{flex:1}
+.optk-head .meta{white-space:normal;word-break:break-all}
+.optk-periods{display:flex;gap:5px;flex-wrap:wrap}
+.optk-periods button{font-size:12.5px;padding:4px 10px;border-radius:999px;color:var(--dim);min-height:30px}
+.optk-periods button.on{background:var(--accent);color:var(--on-accent);font-weight:700}
+.optk canvas{width:100%;height:250px;display:block;margin-top:8px}
+@media(max-width:640px){.optk canvas{height:215px}}
+.optk-info{font-size:11.5px;color:var(--dim);margin-top:6px;line-height:1.6;word-break:break-all}
+table.chain tbody tr[data-opt-row]{cursor:pointer}
+table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
+.klink{color:var(--blue);font-size:11px;font-weight:700;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -210,7 +224,7 @@ table.chain tr.itm{background:rgba(53,196,255,.05)}
   </section>
 
   <section class="panel" id="options">
-    <div class="head"><h2>期权</h2><span class="meta">中国股指/ETF期权 + 美股期权 · 策略分析与预计盈亏 · 只看盘不真交易</span><span class="sp"></span>
+    <div class="head"><h2>期权</h2><span class="meta">中国股指/ETF期权 + 美股期权 · 标的与合约K线 · 策略分析与预计盈亏 · 只看盘不真交易</span><span class="sp"></span>
     <button type="button" id="optReload">重拉</button></div>
     <div id="optionsBody"><div class="empty">期权链加载中…</div></div>
   </section>
@@ -248,7 +262,7 @@ table.chain tr.itm{background:rgba(53,196,255,.05)}
   </section>
 
   <footer>
-    数据源：东方财富（A股/港股/美股/期货/板块/龙虎榜/快讯/中国ETF与中金所股指期权）、币安（数字货币）、腾讯与新浪（备用）、Nasdaq/CBOE（美股期权，浏览器直连受限时如实显示暂无）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
+    数据源：东方财富（A股/港股/美股/期货/板块/龙虎榜/快讯/中金所股指期权/期权标的与中国合约K线）、新浪（中国ETF期权链经只读代理、合约日K备用）、币安（数字货币）、腾讯（备用）、Nasdaq/CBOE（美股期权链，浏览器直连受限时如实显示暂无）、Yahoo 经只读代理（美股合约日/周K）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。<br>
     本页只看盘、不下单、不连任何交易账户；自选只存在你这台设备的浏览器里。行情可能延迟或中断，以交易所为准。
   </footer>
 </div>
@@ -1996,10 +2010,10 @@ async function doSearch(q){
   for(const r of remote)if(!merged.some(x=>refKey(x)===refKey(r)))merged.push(r);
   render(merged.slice(0,10));
 }
-// ---------- 期权板块：中国 ETF/股指期权（东财）+ 美股期权（Nasdaq/CBOE 尝试直连）----------
+// ---------- 期权板块：中国 ETF 期权（新浪经 Worker 代理）/股指期权（东财）+ 美股期权 ----------
 // 2026-12-15 浏览器直连实测：新浪 hq.sinajs.cn 要求新浪 Referer（403），Nasdaq/CBOE 无 CORS 头，
-// Yahoo 期权需 crumb（401）；东财 push2 编号镜像带 CORS 且有 ETF 期权全链（fs=m:10,m:12），
-// 东财 futsseapi 有中金所 IO/HO/MO 全链（ACAO:*），故中国链走东财。美股链依次试
+// Yahoo 期权需 crumb（401）；东财分页全链在用户端被限流，故中国 ETF 期权链改走新浪 hq 数据、
+// 经 Cloudflare Worker 只读白名单代理拉取（见下方 sinaHq）；中金所 IO/HO/MO 走东财 futsseapi。美股链依次试
 // Nasdaq 直连 → 公开中转 allorigins 转 Nasdaq/CBOE，都不通则诚实空状态，不编数据。
 // BS 数学移植自实时版 optionsMath（欧式近似，美股美式期权仅估算 IV/Greeks/盈利概率）。
 function normCdf(x){
@@ -2130,6 +2144,7 @@ const optState={
   compareIds:["bullCall","ironCondor","straddle","shortPut"],
   targetInput:"",loading:false,cnError:"",usError:"",legsChainKey:"",
   cnChains:null,cnAt:0,usCache:new Map(),trend:null,trendKey:"",
+  underKOpen:true,underKPeriod:"1d",contractK:null,contractKPeriod:"1d",contractKScroll:false,
 };
 let optLegSeq=0;
 const optNextId=()=>"oleg-"+(++optLegSeq);
@@ -2164,7 +2179,7 @@ const EM_OPT_HOSTS=[79,48,23,12,10,19,36,52,61,86]
   .concat(["https://push2.eastmoney.com","https://push2delay.eastmoney.com"]);
 let emOptHostIdx=Math.floor(Math.random()*EM_OPT_HOSTS.length);
 let emOptGood=[]; // 最近成功过的镜像，优先试，少在死镜像上耗时间
-async function emOptJson(path,params){
+async function emOptJson(path,params,maxHosts){
   let lastErr=null;
   // 镜像可用性分钟级翻转、常只有约 1/3 活着：先试最近可用的，再轮完整池
   const order=[...emOptGood];
@@ -2172,6 +2187,7 @@ async function emOptJson(path,params){
     const idx=(emOptHostIdx+i)%EM_OPT_HOSTS.length;
     if(!order.includes(idx))order.push(idx);
   }
+  if(maxHosts)order.length=Math.min(order.length,maxHosts);
   for(let i=0;i<order.length;i++){
     const idx=order[i];
     try{
@@ -2578,6 +2594,366 @@ function optPayoffSvg(ctx,series,metrics){
   return s+"</svg>";
 }
 const OPT_CMP_COLORS=["#f0b90b","#35c4ff","#f6465d","#2ebd85","#b07fe8"];
+// ---------- 期权 K 线：标的内嵌小图 + 点合约行看合约 K 线 ----------
+// 2026-12-15 实测：东财 push2his 合约 K 浏览器直连 CORS 通（上交所 10.+8位代码、
+// 深交所 12.+900xxxxx、中金所 221.+IO2612-C-4000 式）；分时走编号 push2 镜像 trends2；
+// 中金所跨日分钟 K 价格不可靠，只给分时/日K/周K；中国合约日K有新浪脚本备用；
+// 美股合约只有日K/周K，经已部署 Worker 代理 Yahoo（OCC 代码），无公开分时源，如实标注。
+const OPT_K_PERIODS_CN=[["trend","分时"],["15m","15分"],["1d","日K"],["1w","周K"]];
+const OPT_K_PERIODS_CFFEX=[["trend","分时"],["1d","日K"],["1w","周K"]];
+const OPT_K_PERIODS_US=[["1d","日K"],["1w","周K"]];
+const US_OPT_SECID={SPY:"107.SPY",QQQ:"105.QQQ",IWM:"107.IWM",DIA:"107.DIA",
+  AAPL:"105.AAPL",NVDA:"105.NVDA",TSLA:"105.TSLA",MSFT:"105.MSFT",AMZN:"105.AMZN",
+  META:"105.META",NFLX:"105.NFLX",AMD:"105.AMD"};
+const optKCache=new Map();
+function optUnderSpec(){
+  if(optState.tab==="cn"){
+    const u=CN_OPT_UNDER.find(x=>x.key===optState.cnKey);
+    const isIndex=!!u.indexName;
+    return{kind:"under",key:"under:cn:"+u.key,
+      title:(isIndex?u.indexName:u.name)+" 标的K线",
+      sub:isIndex?u.name+"期权标的指数":u.sub,
+      secids:[u.secid],fqt:"1",periods:OPT_K_PERIODS_CN,note:""};
+  }
+  const sym=optState.usSymbol;
+  const known=US_OPT_SECID[sym];
+  return{kind:"under",key:"under:us:"+sym,title:sym+" 标的K线",sub:"美股标的",
+    secids:known?[known]:["105."+sym,"106."+sym,"107."+sym],fqt:"1",yahoo:sym,
+    periods:OPT_K_PERIODS_CN,note:""};
+}
+function optContractSpec(){
+  const sel=optState.contractK;
+  if(!sel||sel.tab!==optState.tab)return null;
+  if(optState.tab==="cn"){
+    const u=CN_OPT_UNDER.find(x=>x.key===optState.cnKey);
+    const isCffex=/^(IO|HO|MO)$/.test(u.key);
+    const secid=isCffex?"221."+sel.code:(/^900/.test(sel.code)?"12.":"10.")+sel.code;
+    return{kind:"contract",key:"contract:cn:"+secid,title:sel.title,sub:sel.code,
+      secids:[secid],fqt:"0",sinaCode:isCffex?null:sel.code,
+      periods:isCffex?OPT_K_PERIODS_CFFEX:OPT_K_PERIODS_CN,
+      note:isCffex?"中金所合约跨日分钟K数据不可靠，只提供分时/日K/周K。":""};
+  }
+  return{kind:"contract",key:"contract:us:"+sel.occ,title:sel.title,sub:sel.occ,
+    secids:[],fqt:"0",yahoo:sel.occ,periods:OPT_K_PERIODS_US,
+    note:"美股期权无公开分时/分钟K数据源，只提供日K/周K（Yahoo，经只读代理）。"};
+}
+function optKEffPeriod(spec,period){
+  if(spec.periods.some(([v])=>v===period))return period;
+  const d=spec.periods.find(([v])=>v==="1d");
+  return d?d[0]:spec.periods[0][0];
+}
+function parseEmKlineLines(lines){
+  const bars=[];
+  for(const line of lines||[]){
+    const f=String(line).split(",");
+    const d=f[0];if(!d)continue;
+    const t=d.length>10?new Date(d.replace(" ","T")+(d.length===16?":00":"")+"+08:00").getTime()
+      :new Date(d+"T15:00:00+08:00").getTime();
+    const c=Number(f[2]);
+    if(!Number.isFinite(t)||!(c>0))continue;
+    const o=Number(f[1])>0?Number(f[1]):c;
+    const h=Number(f[3])>0?Number(f[3]):c;
+    const l=Number(f[4])>0?Number(f[4]):c;
+    bars.push({t,o,h:Math.max(h,o,c),l:Math.min(l,o,c),c,v:Number(f[5])||0});
+  }
+  return bars;
+}
+const EM_HIS_HOSTS=["https://push2his.eastmoney.com","https://1.push2his.eastmoney.com",
+  "https://7.push2his.eastmoney.com","https://push2delay.eastmoney.com"];
+async function emHisBars(secid,period,fqt){
+  const klt={"15m":"15","1d":"101","1w":"102"}[period];
+  const params=new URLSearchParams({fields1:"f1,f2,f3,f4,f5,f6",
+    fields2:"f51,f52,f53,f54,f55,f56,f57",ut:"7eea3edcaed734bea9cbfc24409ed989",
+    klt,fqt,secid,end:"20500101",lmt:period==="15m"?"320":"500"});
+  let lastErr=null;
+  for(const host of EM_HIS_HOSTS){
+    try{
+      const j=await fetchJson(host+"/api/qt/stock/kline/get?"+params.toString(),9000);
+      const bars=parseEmKlineLines(j&&j.data&&j.data.klines);
+      if(bars.length)return bars;
+      lastErr=new Error("东方财富返回无K线数据");
+    }catch(e){lastErr=e;await sleep(350);}
+  }
+  throw lastErr||new Error("东方财富K线无响应");
+}
+async function emTrendBars(secid){
+  const j=await emOptJson("/api/qt/stock/trends2/get",{secid,
+    fields1:"f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",
+    fields2:"f51,f53,f54,f55,f56,f57,f58",iscr:"0",iscca:"0",
+    ut:"f057cbcbce2a86e2866ab8877db1d059",ndays:"1"},6);
+  const bars=[];
+  for(const line of (j.data&&j.data.trends)||[]){
+    const f=String(line).split(",");
+    const t=new Date(String(f[0]).replace(" ","T")+":00+08:00").getTime();
+    const c=Number(f[1]);
+    if(!Number.isFinite(t)||!(c>0))continue;
+    bars.push({t,o:c,h:c,l:c,c,avg:Number(f[6])>0?Number(f[6]):null,v:Number(f[4])||0});
+  }
+  if(!bars.length)throw new Error("东方财富分时无数据");
+  return{bars,preClose:posOrNull(j.data.preClose)};
+}
+async function yahooProxyBars(sym,period){
+  // Worker 白名单只收 range≤1y 或 max（2y/5y 返回 400，2026-12-15 实测）
+  const cfg={"1d":["1y","1d"],"1w":["max","1wk"]}[period];
+  const url="https://kanpan-opt-proxy.kanpan-opt.workers.dev/?yahoo="
+    +encodeURIComponent(sym)+"&range="+cfg[0]+"&interval="+cfg[1];
+  let j=null,lastErr=null;
+  for(let attempt=0;attempt<2&&!j;attempt++){
+    try{j=await fetchJson(url,15000);}
+    catch(e){lastErr=e;await sleep(600);}
+  }
+  if(!j)throw lastErr||new Error("Yahoo 代理无响应");
+  const res=j.chart&&j.chart.result&&j.chart.result[0];
+  const ts=(res&&res.timestamp)||[];
+  const q=(res&&res.indicators&&res.indicators.quote&&res.indicators.quote[0])||{};
+  const bars=[];
+  for(let i=0;i<ts.length;i++){
+    const c=q.close&&q.close[i];
+    if(c==null||!(c>0))continue;
+    const o=q.open&&q.open[i]>0?q.open[i]:c;
+    const h=q.high&&q.high[i]>0?q.high[i]:c;
+    const l=q.low&&q.low[i]>0?q.low[i]:c;
+    bars.push({t:ts[i]*1000,o,h:Math.max(h,o,c),l:Math.min(l,o,c),c,
+      v:(q.volume&&q.volume[i])||0});
+  }
+  if(!bars.length)throw new Error("Yahoo 返回无K线数据");
+  return bars.slice(-500);
+}
+async function fetchOptKBars(spec,period){
+  const errs=[];
+  if(period==="trend"){
+    for(const secid of spec.secids){
+      try{const r=await emTrendBars(secid);return{bars:r.bars,preClose:r.preClose,src:"东方财富分时"};}
+      catch(e){errs.push("东方财富："+(e&&e.message||"失败"));}
+    }
+    throw new Error(errs.join("；")||"暂无分时数据");
+  }
+  for(const secid of spec.secids){
+    try{return{bars:await emHisBars(secid,period,spec.fqt),src:"东方财富"};}
+    catch(e){errs.push("东方财富："+(e&&e.message||"失败"));}
+  }
+  if(spec.sinaCode&&(period==="1d"||period==="1w")){
+    try{
+      window.t=undefined;
+      await loadScript("https://stock.finance.sina.com.cn/futures/api/jsonp.php/var%20t="
+        +"/StockOptionDaylineService.getSymbolInfo?symbol=CON_OP_"
+        +encodeURIComponent(spec.sinaCode),12000);
+      let bars=parseSinaBars(window.t);
+      if(period==="1w")bars=aggregateWeekBars(bars);
+      if(bars.length)return{bars:bars.slice(-500),src:"新浪备用"};
+      errs.push("新浪备用：无数据");
+    }catch(e){errs.push("新浪备用："+(e&&e.message||"失败"));}
+  }
+  if(spec.yahoo){
+    try{return{bars:await yahooProxyBars(spec.yahoo,period),src:"Yahoo（经代理）"};}
+    catch(e){errs.push("Yahoo："+(e&&e.message||"失败"));}
+  }
+  throw new Error(errs.join("；")||"暂无K线数据");
+}
+function optKLoad(spec,period,force){
+  const key=spec.key+":"+period;
+  const cur=optKCache.get(key);
+  if(cur&&!force&&(cur.status==="loading"
+    ||(cur.status==="ok"&&Date.now()-cur.at<60000)))return cur;
+  const entry={status:"loading",bars:[],src:"",err:"",preClose:null,at:Date.now()};
+  optKCache.set(key,entry);
+  fetchOptKBars(spec,period).then(r=>{
+    entry.status="ok";entry.bars=r.bars;entry.src=r.src;
+    entry.preClose=r.preClose!=null?r.preClose:null;entry.at=Date.now();
+    paintOptCharts();
+  }).catch(e=>{
+    entry.status="err";entry.err=optErrText(e);entry.at=Date.now();
+    paintOptCharts();
+  });
+  return entry;
+}
+function optKHtml(spec,wantPeriod){
+  const period=optKEffPeriod(spec,wantPeriod);
+  const collapsed=spec.kind==="under"&&!optState.underKOpen;
+  let h='<div class="optk" data-optk="'+spec.kind+'" data-optk-key="'+esc(spec.key+":"+period)+'">'
+    +'<div class="optk-head"><b>'+esc(spec.title)+'</b>'
+    +'<span class="meta num">'+esc(spec.sub)+'</span><span class="sp"></span>';
+  if(!collapsed){
+    h+='<div class="optk-periods" role="group" aria-label="K线周期">'
+      +spec.periods.map(([v,label])=>'<button type="button" data-optk-period="'
+        +spec.kind+":"+v+'" class="'+(v===period?"on":"")+'">'+label+"</button>").join("")
+      +"</div>";
+  }
+  h+=(spec.kind==="under"
+      ?'<button type="button" data-optk-toggle>'+(optState.underKOpen?"收起":"展开K线")+"</button>"
+      :'<button type="button" data-optk-close>关闭</button>')
+    +"</div>";
+  if(collapsed)return h+"</div>";
+  h+='<canvas data-optk-canvas role="img" aria-label="'+esc(spec.title)+'"></canvas>'
+    +'<div class="optk-info num" data-optk-info>K线加载中…</div>'
+    +(spec.note?'<div class="optk-info">'+esc(spec.note)+"</div>":"")
+    +"</div>";
+  return h;
+}
+function optKInfoHtml(entry,period){
+  if(entry.status==="loading")return "K线加载中…";
+  if(entry.status==="err")
+    return '<span class="warn">暂无K线数据</span> '+esc(entry.err)
+      +' <button type="button" data-optk-retry style="min-height:28px;padding:2px 10px">重试</button>';
+  const bars=entry.bars,last=bars[bars.length-1],prev=bars[bars.length-2];
+  const d=new Date(last.t);
+  const dateTxt=(period==="trend"||period==="15m")
+    ?d.toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})
+    :d.toLocaleDateString("zh-CN");
+  let s="数据源："+esc(entry.src)+" · "+bars.length+" 根 · "+dateTxt;
+  if(period==="trend"){
+    s+=" 最新 "+optPriceFmt(last.c)
+      +(last.avg!=null?" 均价 "+optPriceFmt(last.avg):"")
+      +(entry.preClose?" 昨收 "+optPriceFmt(entry.preClose):"");
+  }else{
+    const chg=prev&&prev.c>0?(last.c/prev.c-1)*100:null;
+    s+=" 开"+optPriceFmt(last.o)+" 高"+optPriceFmt(last.h)
+      +" 低"+optPriceFmt(last.l)+" 收"+optPriceFmt(last.c)
+      +(chg!=null?' <span class="'+pctCls(chg)+'">'+pctTxt(chg)+"</span>":"")
+      +" 量"+fmtVol(last.v);
+  }
+  return s;
+}
+function drawOptK(canvas,entry,period){
+  const rect=canvas.getBoundingClientRect();
+  const W=Math.max(260,rect.width),H=Math.max(150,rect.height||230);
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+  const g=canvas.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle="#0d131a";g.fillRect(0,0,W,H);
+  const barsAll=entry.bars||[];
+  if(entry.status!=="ok"||!barsAll.length){
+    g.fillStyle="#8a97a5";g.font="13px system-ui";g.textAlign="center";
+    g.fillText(entry.status==="err"?"暂无K线数据":"K线加载中…",W/2,H/2);
+    return;
+  }
+  const maxN=period==="trend"?1000:period==="15m"?160:150;
+  const start=Math.max(0,barsAll.length-maxN);
+  const bars=barsAll.slice(start);
+  const axisW=54,padL=6,padT=18,timeH=16,volH=Math.round(H*0.16);
+  const plotW=W-padL-axisW,priceH=H-padT-volH-timeH-6,volTop=padT+priceH+4;
+  let hi=-Infinity,lo=Infinity;
+  for(const b of bars){hi=Math.max(hi,b.h);lo=Math.min(lo,b.l);}
+  if(period==="trend"&&entry.preClose){
+    hi=Math.max(hi,entry.preClose);lo=Math.min(lo,entry.preClose);
+  }
+  if(!(hi>lo)){hi*=1.01;lo*=0.99;}
+  const pad=(hi-lo)*0.06;hi+=pad;lo-=pad;
+  const slotW=plotW/bars.length;
+  const xOf=i=>padL+(i+0.5)*slotW;
+  const yOf=p=>padT+(hi-p)/(hi-lo)*priceH;
+  g.font="10px ui-monospace,monospace";
+  for(let k=0;k<=4;k++){
+    const p=lo+(hi-lo)*k/4,y=yOf(p);
+    g.strokeStyle="rgba(35,46,58,.65)";g.beginPath();
+    g.moveTo(padL,y);g.lineTo(padL+plotW,y);g.stroke();
+    g.fillStyle="#8a97a5";g.textAlign="left";
+    g.fillText(optPriceFmt(p),padL+plotW+5,y+3);
+  }
+  g.textAlign="center";
+  for(let k=0;k<4;k++){
+    const i=Math.min(bars.length-1,Math.floor((k+0.5)*bars.length/4));
+    const d=new Date(bars[i].t);
+    const label=period==="trend"
+      ?String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")
+      :period==="15m"
+        ?(d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")
+          +":"+String(d.getMinutes()).padStart(2,"0")
+        :d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();
+    g.fillStyle="#8a97a5";
+    g.fillText(label,Math.max(30,Math.min(padL+plotW-30,xOf(i))),H-4);
+  }
+  const vMax=Math.max(...bars.map(b=>b.v||0),1);
+  const bodyW=Math.max(1,Math.min(12,slotW*0.68));
+  for(let i=0;i<bars.length;i++){
+    const b=bars[i];
+    const up=period==="trend"
+      ?(i===0?b.c>=(entry.preClose||b.c):b.c>=bars[i-1].c)
+      :b.c>=b.o;
+    g.fillStyle=up?"rgba(246,70,93,.55)":"rgba(46,189,133,.55)";
+    const h=(b.v||0)/vMax*volH;
+    g.fillRect(xOf(i)-bodyW/2,volTop+volH-h,bodyW,h);
+  }
+  g.fillStyle="#8a97a5";g.textAlign="left";
+  g.fillText("量 "+fmtVol(vMax),padL+4,volTop+10);
+  if(period==="trend"){
+    if(entry.preClose){
+      g.strokeStyle="rgba(138,151,165,.7)";g.setLineDash([5,4]);g.beginPath();
+      g.moveTo(padL,yOf(entry.preClose));g.lineTo(padL+plotW,yOf(entry.preClose));
+      g.stroke();g.setLineDash([]);
+      g.fillStyle="#8a97a5";
+      g.fillText("昨收 "+optPriceFmt(entry.preClose),padL+4,yOf(entry.preClose)-4);
+    }
+    g.beginPath();
+    bars.forEach((b,i)=>{const x=xOf(i),y=yOf(b.c);
+      if(i===0)g.moveTo(x,y);else g.lineTo(x,y);});
+    g.strokeStyle="#35c4ff";g.lineWidth=1.6;g.stroke();g.lineWidth=1;
+    if(bars.some(b=>b.avg!=null)){
+      g.beginPath();let started=false;
+      bars.forEach((b,i)=>{if(b.avg==null)return;
+        const x=xOf(i),y=yOf(b.avg);
+        if(!started){g.moveTo(x,y);started=true;}else g.lineTo(x,y);});
+      g.strokeStyle="#f0b90b";g.lineWidth=1.2;g.stroke();g.lineWidth=1;
+    }
+    g.font="10px system-ui";g.fillStyle="#35c4ff";g.fillText("分时",padL+4,13);
+    g.fillStyle="#f0b90b";g.fillText("均价",padL+38,13);
+    return;
+  }
+  for(let i=0;i<bars.length;i++){
+    const b=bars[i],x=xOf(i),up=b.c>=b.o;
+    g.strokeStyle=up?"#f6465d":"#2ebd85";g.fillStyle=up?"#f6465d":"#2ebd85";
+    g.beginPath();g.moveTo(x,yOf(b.h));g.lineTo(x,yOf(b.l));g.stroke();
+    const y1=yOf(Math.max(b.o,b.c)),y2=yOf(Math.min(b.o,b.c));
+    g.fillRect(x-bodyW/2,y1,bodyW,Math.max(1,y2-y1));
+  }
+  const closes=barsAll.map(b=>b.c);
+  const maDefs=[[5,"#f0b90b"],[10,"#35c4ff"],[20,"#c084fc"]];
+  for(const [p,color] of maDefs){
+    const arr=sma(closes,p);
+    g.strokeStyle=color;g.lineWidth=1.1;g.beginPath();
+    let started=false;
+    for(let i=0;i<bars.length;i++){
+      const v=arr[start+i];if(v==null)continue;
+      const x=xOf(i),y=yOf(v);
+      if(!started){g.moveTo(x,y);started=true;}else g.lineTo(x,y);
+    }
+    g.stroke();g.lineWidth=1;
+  }
+  g.font="10px system-ui";g.textAlign="left";
+  maDefs.forEach(([p,color],k)=>{
+    g.fillStyle=color;g.fillText("MA"+p,padL+4+k*38,13);
+  });
+}
+function paintOptCharts(){
+  const body=$("#optionsBody");if(!body)return;
+  const specs=[[optUnderSpec(),optState.underKPeriod]];
+  const cs=optContractSpec();
+  if(cs)specs.push([cs,optState.contractKPeriod]);
+  for(const [spec,want] of specs){
+    const box=body.querySelector('[data-optk="'+spec.kind+'"]');
+    if(!box)continue;
+    const period=optKEffPeriod(spec,want);
+    if(box.dataset.optkKey!==spec.key+":"+period)continue;
+    const canvas=box.querySelector("[data-optk-canvas]");
+    const info=box.querySelector("[data-optk-info]");
+    if(!canvas||!info)continue;
+    const entry=optKLoad(spec,period,false);
+    drawOptK(canvas,entry,period);
+    info.innerHTML=optKInfoHtml(entry,period);
+    const retry=info.querySelector("[data-optk-retry]");
+    if(retry)retry.onclick=()=>{optKLoad(spec,period,true);paintOptCharts();};
+    if(spec.kind==="contract"&&optState.contractKScroll){
+      optState.contractKScroll=false;
+      box.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+  }
+}
+let optKResizeTo=null;
+window.addEventListener("resize",()=>{
+  clearTimeout(optKResizeTo);
+  optKResizeTo=setTimeout(()=>paintOptCharts(),180);
+});
 function renderOptions(){
   const body=$("#optionsBody");if(!body)return;
   const ctx=optCtx();
@@ -2601,9 +2977,10 @@ function renderOptions(){
       +'<button type="submit">看期权链</button></form>'
       +(optState.usInputErr?'<p class="err">'+esc(optState.usInputErr)+"</p>":"");
   }
+  h+=optKHtml(optUnderSpec(),optState.underKPeriod);
   if(optState.loading&&!ctx){
     h+='<div class="empty">期权链加载中…'+(optState.tab==="us"?"（美股源浏览器直连受限，逐个尝试中，可能要等十几秒）":"")+"</div>";
-    body.innerHTML=h;bindOptions(ctx);return;
+    body.innerHTML=h;bindOptions(ctx);paintOptCharts();return;
   }
   if(!ctx||!ctx.rows.length){
     const err=optState.tab==="cn"?optState.cnError:optState.usError;
@@ -2613,7 +2990,7 @@ function renderOptions(){
         ?"<br>Nasdaq/CBOE 期权接口不允许浏览器跨域直连，公开中转也未通；中国链可正常看，美股期权请在实时版里看。"
         :"<br>请检查网络后点「重拉」重试。")
       +'<br><button type="button" id="optRetry" style="margin-top:8px">重试</button></div>';
-    body.innerHTML=h;bindOptions(ctx);return;
+    body.innerHTML=h;bindOptions(ctx);paintOptCharts();return;
   }
   const chain=ctx.chain,spot=ctx.spot,side=optState.side;
   h+='<div class="opthead"><b>'+esc(chain.name)+' <span class="meta num">'+esc(chain.symbol)+"</span></b>"
@@ -2631,7 +3008,7 @@ function renderOptions(){
   h+='<div class="tabs" role="group" aria-label="认购认沽切换">'
     +[["call","认购 Call"],["put","认沽 Put"]].map(([v,label])=>
       '<button type="button" data-opt-side="'+v+'" class="'+(side===v?"on":"")+'">'+label+"</button>").join("")
-    +'<span class="meta" style="align-self:center">点行内「买/卖」加进下方策略；IV/Delta/Theta 为 BS 反推估算</span>'
+    +'<span class="meta" style="align-self:center">点合约行看该合约K线 · 点行内「买/卖」加进下方策略；IV/Delta/Theta 为 BS 反推估算</span>'
     +(ctx.rows.length>visible.length||optState.showAll
       ?'<button type="button" id="optShowAll">'+(optState.showAll?"只看平值附近":"展开全部 "+ctx.rows.length+" 个行权价")+"</button>":"")
     +"</div>"
@@ -2645,8 +3022,13 @@ function renderOptions(){
     const g=iv!=null&&spot!=null?bsGreeks(side,spot,row.strike,ctx.T,ctx.rate,iv):null;
     const isAtm=ctx.atmIdx>=0&&ctx.rows[ctx.atmIdx].strike===row.strike;
     const itm=spot!=null&&(side==="call"?row.strike<spot:row.strike>spot);
-    h+='<tr class="'+(isAtm?"atm":itm?"itm":"")+'">'
-      +"<td>"+fmt(row.strike)+(isAtm?' <span style="color:var(--accent)">平值</span>':"")+"</td>"
+    const selK=optState.contractK;
+    const isSelK=!!(selK&&selK.tab===optState.tab&&selK.side===side
+      &&selK.strike===row.strike&&selK.expiryValue===ctx.expiry.value);
+    h+='<tr class="'+(isSelK?"selrow":isAtm?"atm":itm?"itm":"")
+      +'" data-opt-row data-strike="'+row.strike+'" title="点看该合约K线">'
+      +"<td>"+fmt(row.strike)+(isAtm?' <span style="color:var(--accent)">平值</span>':"")
+      +' <span class="klink">K线›</span></td>'
       +"<td>"+optPriceFmt(c&&c.last)+"</td>"
       +'<td class="flat">'+optPriceFmt(c&&c.bid)+"/"+optPriceFmt(c&&c.ask)+"</td>"
       +'<td class="hideS">'+fmtVol(c&&c.volume)+"</td>"
@@ -2660,6 +3042,8 @@ function renderOptions(){
       +"</span></td></tr>";
   }
   h+="</tbody></table></div>";
+  const contractSpec=optContractSpec();
+  if(contractSpec)h+=optKHtml(contractSpec,optState.contractKPeriod);
   // 策略构建
   const preset=OPT_PRESETS.find(p=>p.id===optState.presetId);
   h+="<h3>策略构建 · 按平值附近自动选行权价（可调）</h3>"
@@ -2759,19 +3143,22 @@ function renderOptions(){
     +'<div class="opinion" id="optOpinion">'+optOpinionHtml(ctx)+"</div>";
   body.innerHTML=h;
   bindOptions(ctx);
+  paintOptCharts();
 }
 function bindOptions(ctx){
   const body=$("#optionsBody");if(!body)return;
   for(const b of body.querySelectorAll("[data-opt-tab]"))b.onclick=()=>{
-    optState.tab=b.dataset.optTab;optState.legsChainKey="";
+    optState.tab=b.dataset.optTab;optState.legsChainKey="";optState.contractK=null;
     renderOptions();loadOptions(false);
   };
   for(const b of body.querySelectorAll("[data-opt-cn]"))b.onclick=()=>{
     optState.cnKey=b.dataset.optCn;optState.cnExpiry="";optState.legsChainKey="";
+    optState.contractK=null;
     renderOptions();loadOptions(false);
   };
   for(const b of body.querySelectorAll("[data-opt-us]"))b.onclick=()=>{
     optState.usSymbol=b.dataset.optUs;optState.usExpiry="";optState.legsChainKey="";
+    optState.contractK=null;
     renderOptions();loadOptions(false);
   };
   const form=$("#optUsForm");
@@ -2782,19 +3169,59 @@ function bindOptions(ctx){
       optState.usInputErr="输入美股代码，比如 NVDA、SPY、QQQ";renderOptions();return;
     }
     optState.usInputErr="";optState.usSymbol=sym;optState.usExpiry="";optState.legsChainKey="";
+    optState.contractK=null;
     renderOptions();loadOptions(false);
   };
   const retry=$("#optRetry");
   if(retry)retry.onclick=()=>loadOptions(true);
+  for(const b of body.querySelectorAll("[data-optk-period]"))b.onclick=()=>{
+    const parts=b.dataset.optkPeriod.split(":");
+    if(parts[0]==="under")optState.underKPeriod=parts[1];
+    else optState.contractKPeriod=parts[1];
+    renderOptions();
+  };
+  const kToggle=body.querySelector("[data-optk-toggle]");
+  if(kToggle)kToggle.onclick=()=>{
+    optState.underKOpen=!optState.underKOpen;renderOptions();
+  };
+  const kClose=body.querySelector("[data-optk-close]");
+  if(kClose)kClose.onclick=()=>{optState.contractK=null;renderOptions();};
   if(!ctx)return;
   const expirySel=$("#optExpiry");
   if(expirySel)expirySel.onchange=()=>{
     if(optState.tab==="cn")optState.cnExpiry=expirySel.value;
     else optState.usExpiry=expirySel.value;
-    optState.legsChainKey="";renderOptions();
+    optState.legsChainKey="";optState.contractK=null;renderOptions();
   };
   for(const b of body.querySelectorAll("[data-opt-side]"))b.onclick=()=>{
-    optState.side=b.dataset.optSide;renderOptions();
+    optState.side=b.dataset.optSide;optState.contractK=null;renderOptions();
+  };
+  for(const tr of body.querySelectorAll("[data-opt-row]"))tr.onclick=e=>{
+    if(e.target.closest("button"))return;
+    const strike=Number(tr.dataset.strike);
+    const row=ctx.rows.find(r=>r.strike===strike);
+    if(!row)return;
+    const c=optState.side==="call"?row.call:row.put;
+    let title,code="",occ="";
+    if(optState.tab==="cn"){
+      code=c&&c.code?c.code:"";
+      if(!code)return;
+      title=(c.name||(ctx.chain.name+" "+strike+" "
+        +(optState.side==="call"?"认购":"认沽")))+" 合约K线";
+    }else{
+      const d=ctx.expiry.date;
+      if(!d)return;
+      occ=optState.usSymbol.replace(/[^A-Z0-9]/g,"")
+        +d.slice(2,4)+d.slice(5,7)+d.slice(8,10)
+        +(optState.side==="call"?"C":"P")
+        +String(Math.round(strike*1000)).padStart(8,"0");
+      title=optState.usSymbol+" "+d+" "+strike+" "
+        +(optState.side==="call"?"Call":"Put")+" 合约K线";
+    }
+    optState.contractK={tab:optState.tab,strike,side:optState.side,
+      expiryValue:ctx.expiry.value,code,occ,title};
+    optState.contractKScroll=true;
+    renderOptions();
   };
   const showAll=$("#optShowAll");
   if(showAll)showAll.onclick=()=>{optState.showAll=!optState.showAll;renderOptions();};
@@ -2904,7 +3331,7 @@ function init(){
   $("#boardReload").onclick=loadBoards;
   $("#newsReload").onclick=loadNews;
    $("#dragonReload").onclick=loadDragon;
-  $("#optReload").onclick=()=>loadOptions(true);
+  $("#optReload").onclick=()=>{optKCache.clear();loadOptions(true);};
   $("#fsBtn").onclick=async()=>{
     const box=$("#chartBox");
     const goingFull=!box.classList.contains("full");
