@@ -63,13 +63,41 @@ h3{font-size:13px;color:var(--dim);margin:12px 0 6px}
 .toggles{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .toggles button{font-size:12px;padding:5px 10px;border-radius:999px;color:var(--dim);border:1px solid var(--border);background:transparent}
 .toggles button.on{color:var(--accent);border-color:var(--accent)}
+
+.indbar{display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.indlabel{font-size:12px;color:var(--dim);font-weight:700;white-space:nowrap}
+.indchips{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}
+.indchips button{font-size:12px;padding:5px 10px;border-radius:999px;color:var(--dim);border:1px solid var(--border);background:transparent;min-height:34px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.indchips button.on{background:var(--accent);color:var(--on-accent);font-weight:800;border-color:var(--accent)}
+#indParamBtn{font-size:12px;padding:5px 11px;border-radius:999px;color:var(--dim);border:1px solid var(--border);background:transparent;min-height:34px;white-space:nowrap}
+#indParamBtn.on{color:var(--accent);border-color:var(--accent)}
+.indparams{border:1px solid var(--border);border-radius:10px;padding:8px 12px 10px;margin:0 0 8px;background:#0d131a}
+.indp-h{font-size:12px;color:var(--dim);font-weight:700;margin:8px 0 2px}
+.indp-h:first-child{margin-top:2px}
+.indp-row{display:flex;flex-wrap:wrap;gap:5px 14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+.indp-row b{min-width:158px;font-size:13px;font-weight:600}
+.indp-row label{font-size:12px;color:var(--dim);display:flex;gap:5px;align-items:center}
+.indp-row input{width:66px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:4px 7px;min-height:32px;color:var(--text);outline:none}
+.indp-row input:focus{border-color:var(--accent)}
+.indp-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.indp-foot .meta{white-space:normal;flex:1;min-width:180px;line-height:1.6}
+.indlegend{display:flex;flex-wrap:wrap;gap:0 11px;font-size:11.5px;line-height:1.7;margin:2px 0 0;color:var(--dim)}
+.indlegend:empty{display:none}
+.indlegend span{white-space:nowrap}
+@media(max-width:640px){.indlabel{flex:1}.indchips{order:3;flex-basis:100%}.indp-row b{flex-basis:100%;min-width:0}}
 #chartBox{position:relative;background:#0d131a;border:1px solid var(--border);border-radius:10px;overflow:hidden}
-#chartBox.full{position:fixed;inset:0;z-index:90;border-radius:0}
-#chart{width:100%;height:430px;display:block;touch-action:none}
-#chartBox.full #chart{height:100%}
-@media(max-width:640px){#chart{height:360px}}
-#ohlc{position:absolute;top:6px;left:8px;font-size:11px;color:var(--dim);pointer-events:none;line-height:1.5;max-width:92%}
-#fsBtn{position:absolute;top:6px;right:6px;font-size:12px;padding:5px 10px;background:rgba(26,34,44,.9)}
+#chartBox.full{position:fixed;inset:0;z-index:90;border-radius:0;display:flex;flex-direction:column}
+#chart{width:100%;height:460px;display:block;touch-action:none}
+#chartBox.full #chart{flex:1;min-height:0;height:auto}
+@media(max-width:640px){#chart{height:400px}}
+/* 读数区在画布上方独立成行（行情/主图图例/量/副图各一行，窄屏自动换行），
+   不再叠在K线左上角，图例与开高低收永不互相遮挡；全屏时随图表一起显示 */
+#chartHead{display:flex;gap:8px;align-items:flex-start;padding:8px 10px 7px;border-bottom:1px solid var(--border)}
+#chartReadout{flex:1;min-width:0}
+#ohlc{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;color:var(--text);line-height:1.7;min-height:20px}
+#ohlc span{white-space:nowrap}
+#ohlc .dim{color:var(--dim)}
+#fsBtn{flex:none;font-size:12px;padding:5px 10px;background:rgba(26,34,44,.9)}
 .siglist{display:grid;gap:6px;margin-top:8px}
 .sig{display:flex;gap:8px;font-size:13px;line-height:1.55;background:var(--surface2);border-radius:9px;padding:8px 10px}
 .sig b{white-space:nowrap}
@@ -242,28 +270,33 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
     </div>
     <div class="periods" id="periods"></div>
     <div class="toggles" id="toggles">
-      <button type="button" data-t="ma" class="on">均线</button>
-      <button type="button" data-t="levels" class="on">支撑阻力/趋势线</button>
-      <button type="button" data-t="patterns" class="on">形态标注</button>
-      <button type="button" data-t="macd" class="on">副图</button>
-      <button type="button" data-t="boll">BOLL</button>
+      <button type="button" data-t="ma" class="on">均线MA</button>
+      <button type="button" data-t="boll">BOLL布林线</button>
       <button type="button" data-t="ema">EMA</button>
       <button type="button" data-t="sar">SAR</button>
+      <button type="button" data-t="levels" class="on">支撑阻力/趋势线</button>
+      <button type="button" data-t="patterns" class="on">形态标注</button>
       <button type="button" data-t="kronos" class="on">Kronos预测虚线</button>
     </div>
-    <div class="toggles" id="indBar" style="align-items:center;gap:6px;flex-wrap:wrap">
-      <span class="meta">副图指标</span>
-      <select id="subInd" aria-label="副图指标">
-        <option>MACD</option><option>KDJ</option><option>RSI</option><option>WR</option><option>CCI</option>
-        <option>DMI</option><option>OBV</option><option>BIAS</option><option>PSY</option><option>ROC</option><option>ATR</option>
-      </select><span id="indParams" class="meta"></span>
+    <div class="indbar">
+      <span class="indlabel">副图指标</span>
+      <div class="indchips" id="subIndChips" role="group" aria-label="副图指标切换"></div>
+      <button type="button" id="indParamBtn" aria-expanded="false">⚙ 指标参数</button>
     </div>
+    <div class="indparams" id="indParams" hidden></div>
     <div id="chartBox">
+      <div id="chartHead">
+        <div id="chartReadout">
+          <div id="ohlc" class="num"></div>
+          <div class="indlegend num" id="mainIndLegend"></div>
+          <div class="indlegend num" id="volLegend"></div>
+          <div class="indlegend num" id="subIndLegend"></div>
+        </div>
+        <button type="button" id="fsBtn">⛶ 全屏</button>
+      </div>
       <canvas id="chart"></canvas>
-      <div id="ohlc" class="num"></div>
-      <button type="button" id="fsBtn">⛶ 全屏</button>
     </div>
-    <p class="meta" style="margin-top:6px;white-space:normal">拖动平移 · 双指/滚轮缩放 · 点按看十字线 OHLC。K线时间均为北京时间（美股亦按北京时间标注）。<span id="klineSrc"></span></p>
+    <p class="meta" style="margin-top:6px;white-space:normal">分时点按/悬停看该分钟读数；K线拖动平移 · 双指/滚轮缩放 · 点按看十字线 OHLC。K线时间均为北京时间（美股亦按北京时间标注）。<span id="klineSrc"></span> 指标按通达信/同花顺常用公式、用当前周期已加载的K线（最多500根）计算，数据起点附近与行情软件可能有小差异；点十字线时各指标数值随所选K线显示。</p>
     <p class="err" id="klineErr" hidden></p>
     <h3>信号判定</h3>
     <div class="siglist" id="signals"><div class="empty">K线加载后显示</div></div>
@@ -383,7 +416,7 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
   </section>
 
   <footer>
-    数据源：东方财富（A股/港股/美股/全部美股列表/期货全品种主连/条件选股/板块/随机选股/龙虎榜/快讯/中金所股指期权/期权标的与中国合约K线）、新浪（国内期货15分/1小时/4小时K线主源、中国ETF期权链经只读代理、合约日K备用）、币安（数字货币）、腾讯（备用）、Nasdaq/CBOE（美股期权链，浏览器直连受限时如实显示暂无）、Yahoo 经只读代理（美股合约1小时/4小时/日K/周K）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。K线时间均为北京时间。<br>
+    数据源：东方财富（港股/美股/国际期货分时、A股/港股/美股/全部美股列表/期货全品种主连/条件选股/板块/随机选股/龙虎榜/快讯/中金所股指期权/期权标的与中国合约K线）、新浪（A股与国内期货1分钟分时、国内期货15分/1小时/4小时K线主源、中国ETF期权链经只读代理、合约日K备用）、币安（数字货币分时与K线）、腾讯（分时与日周线备用）、Nasdaq/CBOE（美股期权链，浏览器直连受限时如实显示暂无）、Yahoo 经只读代理（美股分时备用5分钟一点、美股合约1小时/4小时/日K/周K）、Kronos 预测 CSV（BTC/ETH，模型预测仅供参考）。K线时间均为北京时间。<br>
     本页只看盘、不下单、不连任何交易账户；自选只存在你这台设备的浏览器里。行情可能延迟或中断，以交易所为准；条件选股与随机选股结果不构成投资建议。
   </footer>
 </div>
@@ -494,77 +527,14 @@ function ema(vals, p) {
   }
   return out;
 }
-function macd(bars, fast = 12, slow = 26, sig = 9) {
+function macd(bars, shortP = 12, longP = 26, signalP = 9) {
   const closes = bars.map((b) => b.c);
-  const e12 = ema(closes, fast), e26 = ema(closes, slow);
+  const e12 = ema(closes, shortP), e26 = ema(closes, longP);
   const dif = closes.map((_, i) => (e12[i] ?? 0) - (e26[i] ?? 0));
-  const dea = ema(dif, sig);
+  const dea = ema(dif, signalP);
   const hist = dif.map((d, i) => (d - (dea[i] ?? 0)) * 2);
   return { dif, dea, hist };
 }
-
-// ---- 指标库（同花顺/通达信常用口径，纯K线计算）----
-function indKDJ(bars,n=9,m1=3,m2=3){const K=[],D=[],J=[];let k=50,d=50;
- for(let i=0;i<bars.length;i++){let hh=-1e18,ll=1e18;for(let j=Math.max(0,i-n+1);j<=i;j++){hh=Math.max(hh,bars[j].h);ll=Math.min(ll,bars[j].l);}
-  const rsv=hh===ll?50:(bars[i].c-ll)/(hh-ll)*100;k=(rsv+(m1-1)*k)/m1;d=(k+(m2-1)*d)/m2;K.push(k);D.push(d);J.push(3*k-2*d);}return{K,D,J};}
-function indRSI(bars,n=14){const out=new Array(bars.length).fill(null);let g=0,l=0;
- for(let i=1;i<bars.length;i++){const ch=bars[i].c-bars[i-1].c,up=Math.max(ch,0),dn=Math.max(-ch,0);
-  if(i<=n){g+=up/n;l+=dn/n;if(i===n)out[i]=l===0?100:100-100/(1+g/l);}
-  else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n;out[i]=l===0?100:100-100/(1+g/l);}}return out;}
-function indWR(bars,n=14){return bars.map((b,i)=>{let hh=-1e18,ll=1e18;for(let j=Math.max(0,i-n+1);j<=i;j++){hh=Math.max(hh,bars[j].h);ll=Math.min(ll,bars[j].l);}return hh===ll?0:(hh-b.c)/(hh-ll)*100;});}
-function indCCI(bars,n=14){const tp=bars.map(b=>(b.h+b.l+b.c)/3),ma=sma(tp,n);
- return tp.map((v,i)=>{if(ma[i]==null)return null;let md=0;for(let j=i-n+1;j<=i;j++)md+=Math.abs(tp[j]-ma[i]);md/=n;return md===0?0:(v-ma[i])/(0.015*md);});}
-function indDMI(bars,n=14,m=6){const PDI=[],MDI=[],ADX=[];let tr=0,pdm=0,mdm=0,adx=null;const dxs=[];
- for(let i=0;i<bars.length;i++){if(i===0){PDI.push(null);MDI.push(null);ADX.push(null);continue;}
-  const b=bars[i],pb=bars[i-1];const up=b.h-pb.h,dn=pb.l-b.l;
-  const p=up>dn&&up>0?up:0,q=dn>up&&dn>0?dn:0;
-  const t=Math.max(b.h-b.l,Math.abs(b.h-pb.c),Math.abs(b.l-pb.c));
-  if(i<=n){tr+=t;pdm+=p;mdm+=q;}else{tr=tr-tr/n+t;pdm=pdm-pdm/n+p;mdm=mdm-mdm/n+q;}
-  if(i<n){PDI.push(null);MDI.push(null);ADX.push(null);continue;}
-  const pdi=tr?pdm/tr*100:0,mdi=tr?mdm/tr*100:0;PDI.push(pdi);MDI.push(mdi);
-  const dx=(pdi+mdi)?Math.abs(pdi-mdi)/(pdi+mdi)*100:0;dxs.push(dx);
-  if(dxs.length===m)adx=dxs.reduce((a,x)=>a+x,0)/m;else if(dxs.length>m)adx=(adx*(m-1)+dx)/m;
-  ADX.push(adx);}return{PDI,MDI,ADX};}
-function indOBV(bars){let v=0;return bars.map((b,i)=>{if(i>0)v+=b.c>bars[i-1].c?b.v:b.c<bars[i-1].c?-b.v:0;return v;});}
-function indBIAS(bars,n=6){const ma=sma(bars.map(b=>b.c),n);return bars.map((b,i)=>ma[i]?(b.c-ma[i])/ma[i]*100:null);}
-function indPSY(bars,n=12){return bars.map((b,i)=>{if(i<n)return null;let up=0;for(let j=i-n+1;j<=i;j++)if(bars[j].c>bars[j-1].c)up++;return up/n*100;});}
-function indROC(bars,n=12){return bars.map((b,i)=>i<n||!bars[i-n].c?null:(b.c/bars[i-n].c-1)*100);}
-function indATR(bars,n=14){const out=new Array(bars.length).fill(null);let a=null;
- for(let i=1;i<bars.length;i++){const b=bars[i],pb=bars[i-1];
-  const t=Math.max(b.h-b.l,Math.abs(b.h-pb.c),Math.abs(b.l-pb.c));
-  a=a==null?t:(a*(n-1)+t)/n;if(i>=n)out[i]=a;}return out;}
-function indBOLL(bars,n=20,k=2){const c=bars.map(b=>b.c),mid=sma(c,n),up=[],dn=[];
- for(let i=0;i<bars.length;i++){if(mid[i]==null){up.push(null);dn.push(null);continue;}
-  let v=0;for(let j=i-n+1;j<=i;j++)v+=(c[j]-mid[i])**2;const sd=Math.sqrt(v/n);up.push(mid[i]+k*sd);dn.push(mid[i]-k*sd);}
- return{mid,up,dn};}
-function indSAR(bars,step=0.02,maxAf=0.2){const out=[];if(!bars.length)return out;
- let up=true,sar=bars[0].l,ep=bars[0].h,af=step;out.push(sar);
- for(let i=1;i<bars.length;i++){sar=sar+af*(ep-sar);
-  if(up){sar=Math.min(sar,bars[i-1].l,i>1?bars[i-2].l:sar);
-   if(bars[i].l<sar){up=false;sar=ep;ep=bars[i].l;af=step;}
-   else if(bars[i].h>ep){ep=bars[i].h;af=Math.min(maxAf,af+step);}}
-  else{sar=Math.max(sar,bars[i-1].h,i>1?bars[i-2].h:sar);
-   if(bars[i].h>sar){up=true;sar=ep;ep=bars[i].h;af=step;}
-   else if(bars[i].l<ep){ep=bars[i].l;af=Math.min(maxAf,af+step);}}
-  out.push(sar);}return out;}
-function subIndicatorSpec(bars){
- const name=state.subInd,P=state.indP[name]||[];
- const L=(arr,color,label)=>({arr,color,label});
- switch(name){
-  case 'KDJ':{const{K,D,J}=indKDJ(bars,P[0],P[1],P[2]);return{lines:[L(K,'#f0b90b','K'),L(D,'#35c4ff','D'),L(J,'#c084fc','J')],refs:[20,80]};}
-  case 'RSI':return{lines:[L(indRSI(bars,P[0]),'#f0b90b','RSI')],refs:[30,50,70],fixed:[0,100]};
-  case 'WR':return{lines:[L(indWR(bars,P[0]),'#f0b90b','WR')],refs:[20,50,80],fixed:[0,100]};
-  case 'CCI':return{lines:[L(indCCI(bars,P[0]),'#f0b90b','CCI')],refs:[-100,0,100]};
-  case 'DMI':{const{PDI,MDI,ADX}=indDMI(bars,P[0],P[1]);return{lines:[L(PDI,'#f6465d','+DI'),L(MDI,'#2ebd85','-DI'),L(ADX,'#f0b90b','ADX')],refs:[20,40]};}
-  case 'OBV':{const o=indOBV(bars);return{lines:[L(o,'#f0b90b','OBV'),L(sma(o,20),'#35c4ff','MA20')]};}
-  case 'BIAS':return{lines:[L(indBIAS(bars,P[0]),'#f0b90b','BIAS')],refs:[0]};
-  case 'PSY':return{lines:[L(indPSY(bars,P[0]),'#f0b90b','PSY')],refs:[25,50,75],fixed:[0,100]};
-  case 'ROC':{const r=indROC(bars,P[0]);return{lines:[L(r,'#f0b90b','ROC'),L(sma(r.map(v=>v??0),6),'#35c4ff','MAROC')],refs:[0]};}
-  case 'ATR':return{lines:[L(indATR(bars,P[0]),'#f0b90b','ATR')]};
-  default:{const{dif,dea,hist}=macd(bars,P[0],P[1],P[2]);return{lines:[L(dif,'#f0b90b','DIF'),L(dea,'#35c4ff','DEA')],hist,refs:[0]};}
- }
-}
-
 function swings(bars, w = 3) {
   const out = [];
   for (let i = w;i < bars.length - w; i++) {
@@ -1260,11 +1230,11 @@ const US_THEMES=[
 ].map(([etf,name,mkt])=>({etf,name,ref:R(etf,name+"（"+etf+"）","美股",mkt+"."+etf,"us"+etf,etf)}));
 const US_INDICES=[R("^GSPC","标普500","美股","100.SPX","usINX","^GSPC"),R("^IXIC","纳斯达克","美股","100.NDX","usIXIC","^IXIC"),R("^DJI","道指","美股","100.DJIA","usDJI","^DJI"),R("^VIX","VIX恐慌指数","美股","100.VIX",null,"^VIX")];
 const MARKETS=["全部","A股","港股","美股","期货","数字货币","自选"];
-const PERIODS=[["15m","15分"],["1h","1小时"],["4h","4小时"],["1d","日线"],["1w","周线"]];
+const PERIODS=[["trend","分时"],["15m","15分"],["1h","1小时"],["4h","4小时"],["1d","日线"],["1w","周线"]];
 const state={
   market:"全部",sort:"def",quotes:new Map(),selected:UNIVERSE.find(r=>r.id==="BTCUSDT"),
-  period:"1d",bars:[],barsSrc:"",view:{count:90,end:null},cross:null,
-  toggles:{ma:true,levels:true,patterns:true,macd:true,kronos:true,boll:false,ema:false,sar:false},subInd:'MACD',indP:{MACD:[12,26,9],KDJ:[9,3,3],RSI:[14],WR:[14],CCI:[14],DMI:[14,6],OBV:[],BIAS:[6],PSY:[12],ROC:[12],ATR:[14],BOLL:[20,2]},
+  period:"trend",bars:[],barsSrc:"",trendMeta:null,view:{count:90,end:null},cross:null,
+  toggles:{ma:true,boll:false,ema:false,sar:false,levels:true,patterns:true,kronos:true},subInd:"macd",indP:null,
   watch:[],kronos:null,extraRefs:new Map(),
 };
 try{state.watch=JSON.parse(localStorage.getItem("kanpan-watch-v1")||"[]");}catch(e){state.watch=[];}
@@ -1612,11 +1582,211 @@ async function fetchKlines(ref,period){
   }
   throw new Error(errs.join("；"));
 }
+// ---------- 分时图数据 ----------
+// 通道（2026-12-21 实测）：A股/国内期货走新浪 1 分钟线脚本（A股
+// CN_MarketDataService.getKLineData scale=1 带成交额、期货 getFewMinLine type=1，
+// 中国平安 12-21 收盘 53.81 与行情一致），东财 trends2 备用；港股/美股/国际期货
+// 走东财 trends2 编号镜像轮换（期权分时同通道），港股再备腾讯分时、美股个股再备
+// Yahoo 经只读代理（代理白名单最小 5 分钟，如实标注）；数字货币币安最近 24 小时
+// 3 分钟一点。非交易时段各源给的都是最近一个交易日/交易时段，图上标注日期；
+// 全部拉不到就明示原因并自动回退日线，不空白、不编造。
+function bjDateKey(t){const p=bjParts(t);return p.y+"-"+String(p.mo).padStart(2,"0")+"-"+String(p.d).padStart(2,"0");}
+// 国内期货交易日：夜盘（18 点后）归次日，凌晨夜盘与白天同属一个交易日
+function futDayKey(t){
+  const p=bjParts(t);
+  const d=new Date(Date.UTC(Number(p.y),Number(p.mo)-1,Number(p.d)+(Number(p.h)>=18?1:0)));
+  return d.toISOString().slice(0,10);
+}
+function saneBase(v,refPrice){
+  const n=Number(v);
+  return Number.isFinite(n)&&n>0&&n/refPrice>1/3&&n/refPrice<3?n:null;
+}
+function assertSaneTrend(bars){
+  const last=bars[bars.length-1].c;
+  for(const b of bars)
+    if(b.c>last*10||b.c<last/10)throw new Error("分时价格量级异常（疑似数据源损坏），已弃用该源");
+  return bars;
+}
+// 均价线：累计成交额/累计量（源没给成交额或量级对不上时用收盘价量加权）
+function withVwap(bars){
+  const useAmt=bars.some(b=>b.amt>0&&b.v>0&&Math.abs(b.amt/b.v/b.c-1)<0.35);
+  let cv=0,ca=0;
+  for(const b of bars){
+    cv+=b.v||0;ca+=useAmt?(b.amt||0):b.c*(b.v||0);
+    b.avg=cv>0?ca/cv:null;
+  }
+  return bars;
+}
+// 按交易日 key 切出最近一个交易日，昨收取前一交易日最后一根收盘
+function lastSessionBy(bars,keyFn){
+  const key=keyFn(bars[bars.length-1].t);
+  let i=bars.length-1;
+  while(i>=0&&keyFn(bars[i].t)===key)i--;
+  return{bars:bars.slice(i+1),preClose:i>=0?bars[i].c:null};
+}
+function sinaACode(ref){
+  if(ref.tcode&&/^(sh|sz|bj)\d{6}$/.test(ref.tcode))return ref.tcode;
+  const m=ref.secid&&ref.secid.match(/^([012])\.(\d{6})$/);
+  if(!m)return null;
+  if(/^(4|8|920)/.test(m[2]))return "bj"+m[2];
+  return (m[1]==="1"?"sh":"sz")+m[2];
+}
+async function sinaTrendA(ref){
+  const code=sinaACode(ref);
+  if(!code)throw new Error("新浪无此标的映射");
+  window.t=undefined;
+  await loadScript("https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20t=/CN_MarketDataService.getKLineData?symbol="
+    +code+"&scale=1&ma=no&datalen=600",12000);
+  const bars=(Array.isArray(window.t)?window.t:[]).map(b=>({
+    t:new Date(String(b.day).replace(" ","T")+"+08:00").getTime(),
+    o:Number(b.open),h:Number(b.high),l:Number(b.low),c:Number(b.close),
+    v:Number(b.volume)||0,amt:Number(b.amount)||0,
+  })).filter(b=>Number.isFinite(b.t)&&b.c>0);
+  if(bars.length<5)throw new Error("新浪分时无数据");
+  const r=lastSessionBy(bars,bjDateKey);
+  return{bars:withVwap(assertSaneTrend(r.bars)),base:saneBase(r.preClose,r.bars[r.bars.length-1].c),
+    src:"新浪 1 分钟分时"};
+}
+async function sinaTrendFuture(ref){
+  window.t=undefined;
+  await loadScript("https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t="
+    +"/InnerFuturesNewService.getFewMinLine?symbol="+encodeURIComponent(ref.id)+"&type=1",12000);
+  const bars=parseSinaBars(window.t);
+  if(bars.length<5)throw new Error("新浪期货分时无数据");
+  const r=lastSessionBy(bars,futDayKey);
+  return{bars:withVwap(assertSaneTrend(r.bars)),base:saneBase(r.preClose,r.bars[r.bars.length-1].c),
+    src:"新浪 1 分钟分时",baseLabel:"前收"};
+}
+async function emTrend(ref){
+  if(!ref.secid)throw new Error("东财无此标的映射");
+  const r=await emTrendBars(ref.secid,4);
+  if(r.bars.length<5)throw new Error("东方财富分时点数不足");
+  assertSaneTrend(r.bars);
+  for(const b of r.bars)if(b.avg!=null&&Math.abs(b.avg/b.c-1)>0.35)b.avg=null;
+  if(!r.bars.some(b=>b.avg!=null))withVwap(r.bars);
+  return{bars:r.bars,base:saneBase(r.preClose,r.bars[r.bars.length-1].c),src:"东方财富 1 分钟分时"};
+}
+async function tencentTrend(ref){
+  // 腾讯分时（A股/港股，北京时间）：每行 "时分 价格 累计量 累计额"
+  const code=ref.market==="港股"
+    ?(ref.tcode&&/^hk\d+$/.test(ref.tcode)?ref.tcode
+      :(ref.secid&&ref.secid.match(/^116\.(\d+)$/)?"hk"+ref.secid.match(/^116\.(\d+)$/)[1].padStart(5,"0"):null))
+    :sinaACode(ref);
+  if(!code)throw new Error("腾讯无此标的映射");
+  const j=await fetchJson("https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+code,10000);
+  const node=j&&j.data&&j.data[code];
+  const rows=node&&node.data&&node.data.data;
+  const date=String((node&&node.data&&node.data.date)||(node&&node.date)||"");
+  if(!Array.isArray(rows)||!/^\d{8}$/.test(date))throw new Error("腾讯分时无数据");
+  const bars=[];let prevCum=0,amtFactor=null;
+  for(const row of rows){
+    const f=String(row).trim().split(/\s+/);
+    if(!/^\d{4}$/.test(f[0]))continue;
+    const c=Number(f[1]),cumV=Number(f[2])||0,cumA=Number(f[3])||0;
+    if(!(c>0))continue;
+    if(amtFactor==null&&cumV>0&&cumA>0)
+      amtFactor=[100,1].find(k=>Math.abs(cumA/(cumV*k)/c-1)<0.35)||0;
+    bars.push({
+      t:new Date(date.slice(0,4)+"-"+date.slice(4,6)+"-"+date.slice(6,8)
+        +"T"+f[0].slice(0,2)+":"+f[0].slice(2,4)+":00+08:00").getTime(),
+      o:c,h:c,l:c,c,v:Math.max(0,cumV-prevCum),
+      avg:amtFactor&&cumV>0?cumA/(cumV*amtFactor):null});
+    prevCum=cumV;
+  }
+  if(bars.length<5)throw new Error("腾讯分时点数不足");
+  assertSaneTrend(bars);
+  if(!bars.some(b=>b.avg!=null))withVwap(bars);
+  const qt=node.qt&&node.qt[code];
+  return{bars,base:saneBase(node.prec||(qt&&qt[4]),bars[bars.length-1].c),src:"腾讯 1 分钟分时"};
+}
+async function yahooTrendUS(ref){
+  // 美股个股备用：Yahoo 经只读代理，代理白名单最小粒度 5 分钟（2026-12-21 实测），
+  // 拉 5 天切最近一个交易时段，昨收取前一时段收盘
+  if(!ref.yahoo||ref.yahoo.startsWith("^")||!/^[A-Za-z][A-Za-z0-9.\-]*$/.test(ref.yahoo))
+    throw new Error("Yahoo 代理无此标的");
+  const j=await fetchJson("https://kanpan-opt-proxy.kanpan-opt.workers.dev/?yahoo="
+    +encodeURIComponent(ref.yahoo)+"&range=5d&interval=5m",15000);
+  const res=j.chart&&j.chart.result&&j.chart.result[0];
+  const ts=(res&&res.timestamp)||[];
+  const q=(res&&res.indicators&&res.indicators.quote&&res.indicators.quote[0])||{};
+  const all=[];
+  for(let i=0;i<ts.length;i++){
+    const c=q.close&&q.close[i];
+    if(c==null||!(c>0))continue;
+    all.push({t:ts[i]*1000+300000,o:q.open[i]>0?q.open[i]:c,h:q.high[i]>0?q.high[i]:c,
+      l:q.low[i]>0?q.low[i]:c,c,v:(q.volume&&q.volume[i])||0});
+  }
+  if(all.length<5)throw new Error("Yahoo 分时无数据");
+  let i=all.length-1;
+  while(i>0&&all[i].t-all[i-1].t<=2*3600000)i--;
+  const bars=all.slice(i);
+  return{bars:withVwap(assertSaneTrend(bars)),
+    base:saneBase(i>0?all[i-1].c:null,bars[bars.length-1].c),
+    src:"Yahoo 分时（经代理，5 分钟一个点）"};
+}
+async function binanceTrend(ref){
+  const arr=await fetchJson("https://data-api.binance.vision/api/v3/klines?symbol="
+    +encodeURIComponent(ref.id)+"&interval=3m&limit=480");
+  const bars=(Array.isArray(arr)?arr:[]).map(k=>({t:Number(k[0])+180000,
+    o:Number(k[1]),h:Number(k[2]),l:Number(k[3]),c:Number(k[4]),
+    v:Number(k[5])||0,amt:Number(k[7])||0})).filter(b=>b.c>0);
+  if(bars.length<5)throw new Error("币安分时无数据");
+  return{bars:withVwap(assertSaneTrend(bars)),base:bars[0].o>0?bars[0].o:bars[0].c,
+    baseLabel:"24小时前",src:"币安最近 24 小时分时（3 分钟一个点）",rolling:true};
+}
+async function fetchTrend(ref){
+  const tries=ref.kind==="binance"?[["币安",binanceTrend]]
+    :ref.kind==="cnfuture"?[["新浪",sinaTrendFuture],["东方财富",emTrend]]
+    :ref.market==="A股"?[["新浪",sinaTrendA],["东方财富",emTrend],["腾讯",tencentTrend]]
+    :ref.market==="港股"?[["东方财富",emTrend],["腾讯",tencentTrend]]
+    :ref.market==="美股"?[["东方财富",emTrend],["Yahoo 代理",yahooTrendUS]]
+    :[["东方财富",emTrend]];
+  const errs=[];
+  for(const [name,fn] of tries){
+    try{return await fn(ref);}
+    catch(e){errs.push(name+"："+(e&&e.message||"失败"));}
+  }
+  throw new Error(errs.join("；"));
+}
 let klineSeq=0;
+function renderPeriods(){
+  $("#periods").innerHTML=PERIODS.map(([v,label])=>'<button type="button" data-p="'+v+'" class="'+(state.period===v?"on":"")+'">'+label+"</button>").join("");
+  for(const b of $("#periods").querySelectorAll("button"))b.onclick=()=>{
+    state.period=b.dataset.p;
+    renderPeriods();
+    loadKlines();
+  };
+}
 async function loadKlines(){
-  const ref=state.selected,period=state.period,seq=++klineSeq;
-  $("#klineSrc").textContent="K线加载中…";
+  const ref=state.selected,seq=++klineSeq;
+  let period=state.period,trendErr="";
+  $("#klineSrc").textContent=(period==="trend"?"分时":"K线")+"加载中…";
   $("#klineErr").hidden=true;
+  if(period==="trend"){
+    try{
+      const r=await fetchTrend(ref);
+      if(seq!==klineSeq)return;
+      state.bars=r.bars;state.barsSrc=r.src;
+      state.trendMeta={base:r.base!=null?r.base:null,baseLabel:r.baseLabel||"昨收",rolling:!!r.rolling};
+      state.view={count:r.bars.length,end:r.bars.length};
+      state.cross=null;
+      const first=r.bars[0],last=r.bars[r.bars.length-1];
+      const sameDay=bjDateKey(first.t)===bjDateKey(last.t);
+      const span=sameDay?bjDateKey(last.t)+" "+bjHM(first.t)+"~"+bjHM(last.t)
+        :bjFull(first.t)+" ~ "+bjFull(last.t);
+      const stale=!r.rolling&&bjDateKey(last.t)!==bjDateKey(Date.now());
+      $("#klineSrc").textContent="分时数据源："+r.src+" · "+span+"（北京时间） · "+r.bars.length+" 个点"
+        +(stale?" · 非交易时段/数据未更新，显示的是最近一个交易时段":"");
+      renderSelHead();renderAnalysis();drawChart();renderKronosInfo();
+      return;
+    }catch(e){
+      if(seq!==klineSeq)return;
+      // 分时全部通道拉不到：明示原因并自动回退日线，不留空白
+      trendErr="分时暂无数据（"+(e&&e.message||"拉取失败")+"），已自动切换到日线；稍后点「分时」可重试。";
+      period="1d";state.period="1d";renderPeriods();
+    }
+  }
+  state.trendMeta=null;
   try{
     const {bars,src}=await fetchKlines(ref,period);
     if(seq!==klineSeq)return;
@@ -1624,13 +1794,14 @@ async function loadKlines(){
     state.view={count:Math.min(90,bars.length),end:bars.length};
     state.cross=null;
     $("#klineSrc").textContent="K线数据源："+src+" · "+bars.length+" 根 · 时间为北京时间";
+    if(trendErr){const errEl=$("#klineErr");errEl.hidden=false;errEl.textContent=trendErr;}
     renderSelHead();renderAnalysis();drawChart();
   }catch(e){
     if(seq!==klineSeq)return;
     state.bars=[];state.barsSrc="";
     $("#klineSrc").textContent="";
     const errEl=$("#klineErr");errEl.hidden=false;
-    errEl.textContent="K线暂无数据（"+(e&&e.message||"拉取失败")+"）。换个周期或稍后刷新再试。";
+    errEl.textContent=(trendErr?trendErr+" ":"")+"K线暂无数据（"+(e&&e.message||"拉取失败")+"）。换个周期或稍后刷新再试。";
     $("#signals").innerHTML='<div class="empty">暂无K线，信号无法判定</div>';
     $("#patterns").innerHTML='<div class="empty">暂无K线，形态无法识别</div>';
     drawChart();
@@ -1640,6 +1811,7 @@ async function loadKlines(){
 function selectRef(ref,scroll){
   state.selected=ref;
   state.extraRefs.set(refKey(ref),ref);
+  state.period="trend";renderPeriods(); // 进详情默认先看分时
   renderQuotes();renderSelHead();loadKlines();
   if(scroll)$("#detail").scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -1702,18 +1874,434 @@ function renderKronosInfo(){
     +"，生成于 "+bjFull(k.generatedAt)+"（北京时间）。切到 1小时周期看得最清楚，虚线画在K线右侧。</p>";
 }
 
-// ---------- K线图（Canvas：蜡烛/均线/量/MACD/辅助线/形态/Kronos虚线） ----------
+// ---------- 技术指标（通达信/同花顺常用口径；用已加载K线全序列计算，只画可见区） ----------
+// 口径要点：KDJ 的 K/D 初值 50、TDX SMA(X,N,M) 递推；RSI 用 TDX SMA 平滑涨跌幅；
+// BOLL 用估算标准差 STD（n-1）；ATR=MA(TR,N)；DMI 用 EXPMEMA 式指数平滑；MACD 柱=(DIF-DEA)*2。
+const IND_DEFS={
+  ma:{name:"MA 均线",params:[["p1","周期1",5,0,500,1],["p2","周期2",10,0,500,1],["p3","周期3",20,0,500,1],["p4","周期4",60,0,500,1]]},
+  boll:{name:"BOLL 布林线",params:[["n","周期N",20,2,250,1],["k","倍数P",2,0.5,5,0.1]]},
+  ema:{name:"EMA 指数均线",params:[["p1","周期1",12,0,500,1],["p2","周期2",26,0,500,1],["p3","周期3",50,0,500,1]]},
+  sar:{name:"SAR 抛物线",params:[["n","周期N",4,1,50,1],["step","步长%",2,0.5,10,0.5],["max","极限%",20,2,50,1]]},
+  vol:{name:"VOL 均量线",params:[["p1","周期1",5,0,250,1],["p2","周期2",10,0,250,1]]},
+  macd:{name:"MACD 指数平滑异同",params:[["s","快线SHORT",12,2,200,1],["l","慢线LONG",26,3,300,1],["m","信号MID",9,2,100,1]]},
+  kdj:{name:"KDJ 随机指标",params:[["n","周期N",9,2,100,1],["m1","M1",3,1,50,1],["m2","M2",3,1,50,1]]},
+  rsi:{name:"RSI 相对强弱",params:[["p1","周期1",6,0,250,1],["p2","周期2",12,0,250,1],["p3","周期3",24,0,250,1]]},
+  wr:{name:"WR 威廉指标",params:[["p1","周期1",10,2,250,1],["p2","周期2",6,0,250,1]]},
+  cci:{name:"CCI 顺势指标",params:[["n","周期N",14,2,250,1]]},
+  dmi:{name:"DMI 趋向指标",params:[["n","周期N",14,2,250,1],["mm","平滑MM",6,1,100,1]]},
+  obv:{name:"OBV 能量潮",params:[["m","均线M",30,0,250,1]]},
+  bias:{name:"BIAS 乖离率",params:[["p1","周期1",6,0,250,1],["p2","周期2",12,0,250,1],["p3","周期3",24,0,250,1]]},
+  psy:{name:"PSY 心理线",params:[["n","周期N",12,2,250,1],["m","均线M",6,0,100,1]]},
+  roc:{name:"ROC 变动率",params:[["n","周期N",12,1,250,1],["m","均线M",6,0,100,1]]},
+  atr:{name:"ATR 平均真实波幅",params:[["n","周期N",14,1,250,1]]},
+};
+const SUB_INDS=["macd","kdj","rsi","wr","cci","dmi","obv","bias","psy","roc","atr"];
+const IND_C=["#f0b90b","#35c4ff","#c084fc","#94a3b8"];
+function indDefaults(){
+  const out={};
+  for(const id in IND_DEFS){out[id]={};for(const [k,,d] of IND_DEFS[id].params)out[id][k]=d;}
+  return out;
+}
+state.indP=indDefaults();
+// === 指标计算开始（纯函数，可独立测试） ===
+const indNulls=n=>new Array(n).fill(null);
+function indWin(len,n,fn){
+  const out=indNulls(len);
+  if(!(n>=1))return out;
+  for(let i=n-1;i<len;i++)out[i]=fn(i-n+1,i);
+  return out;
+}
+function indMa(vals,n){ // 空值感知的简单均线：窗口内有空值则该点为空
+  return indWin(vals.length,n,(a,b)=>{
+    let s=0;
+    for(let i=a;i<=b;i++){if(vals[i]==null||!Number.isFinite(vals[i]))return null;s+=vals[i];}
+    return s/(b-a+1);
+  });
+}
+function indHHV(vals,n){return indWin(vals.length,n,(a,b)=>{let m=-Infinity;for(let i=a;i<=b;i++)if(vals[i]>m)m=vals[i];return m;});}
+function indLLV(vals,n){return indWin(vals.length,n,(a,b)=>{let m=Infinity;for(let i=a;i<=b;i++)if(vals[i]<m)m=vals[i];return m;});}
+function indTdxSma(vals,n,m,init){ // 通达信 SMA(X,N,M)：Y=(M*X+(N-M)*Y')/N
+  const out=indNulls(vals.length);
+  let prev=init==null?null:init;
+  for(let i=0;i<vals.length;i++){
+    const x=vals[i];
+    if(x==null||!Number.isFinite(x))continue;
+    prev=prev==null?x:(m*x+(n-m)*prev)/n;
+    out[i]=prev;
+  }
+  return out;
+}
+function indEma(vals,p){ // 空值感知 EMA，首个有效值作种子
+  const out=indNulls(vals.length);
+  if(!(p>=1))return out;
+  const k=2/(p+1);
+  let prev=null;
+  for(let i=0;i<vals.length;i++){
+    const x=vals[i];
+    if(x==null||!Number.isFinite(x))continue;
+    prev=prev==null?x:x*k+prev*(1-k);
+    out[i]=prev;
+  }
+  return out;
+}
+function indTR(bars){
+  return bars.map((b,i)=>i===0?b.h-b.l:Math.max(b.h-b.l,Math.abs(b.h-bars[i-1].c),Math.abs(b.l-bars[i-1].c)));
+}
+function indBoll(bars,n,k){
+  const closes=bars.map(b=>b.c);
+  const mid=indMa(closes,n);
+  const std=indWin(closes.length,n,(a,b)=>{
+    const m=mid[b];
+    if(m==null)return null;
+    let s=0;
+    for(let i=a;i<=b;i++)s+=(closes[i]-m)*(closes[i]-m);
+    return Math.sqrt(s/Math.max(1,n-1)); // TDX STD 为估算标准差
+  });
+  return{mid,
+    upper:mid.map((m,i)=>m==null||std[i]==null?null:m+k*std[i]),
+    lower:mid.map((m,i)=>m==null||std[i]==null?null:m-k*std[i])};
+}
+function indSar(bars,n,stepPct,maxPct){
+  // Wilder 抛物线：前 N 根定初始方向/极值，加速因子自步长起、创新极值时递增至极限；
+  // 多头 SAR 不高于前两根最低（空头反之），价格穿越 SAR 当根反转、SAR 置于前一极值。
+  const len=bars.length,data=indNulls(len),up=indNulls(len);
+  const start=Math.max(1,Math.min(Math.round(n)||4,len-1));
+  if(len<=start)return{data,up};
+  const step=stepPct/100,maxAf=Math.max(step,maxPct/100);
+  let isUp=bars[start-1].c>=bars[0].c;
+  let ep=isUp?Math.max(...bars.slice(0,start).map(b=>b.h)):Math.min(...bars.slice(0,start).map(b=>b.l));
+  let sar=isUp?Math.min(...bars.slice(0,start).map(b=>b.l)):Math.max(...bars.slice(0,start).map(b=>b.h));
+  let af=step;
+  for(let i=start;i<len;i++){
+    sar=sar+af*(ep-sar);
+    if(isUp){
+      sar=Math.min(sar,bars[i-1].l,i>=2?bars[i-2].l:Infinity);
+      if(bars[i].l<sar){ // 反转为空头
+        isUp=false;sar=ep;ep=bars[i].l;af=step;
+      }else if(bars[i].h>ep){ep=bars[i].h;af=Math.min(maxAf,af+step);}
+    }else{
+      sar=Math.max(sar,bars[i-1].h,i>=2?bars[i-2].h:-Infinity);
+      if(bars[i].h>sar){ // 反转成多头
+        isUp=true;sar=ep;ep=bars[i].h;af=step;
+      }else if(bars[i].l<ep){ep=bars[i].l;af=Math.min(maxAf,af+step);}
+    }
+    data[i]=sar;up[i]=isUp;
+  }
+  return{data,up};
+}
+function indKdj(bars,n,m1,m2){
+  const hh=indHHV(bars.map(b=>b.h),n),ll=indLLV(bars.map(b=>b.l),n);
+  const rsv=bars.map((b,i)=>hh[i]==null||ll[i]==null?null:hh[i]===ll[i]?50:(b.c-ll[i])/(hh[i]-ll[i])*100);
+  const k=indTdxSma(rsv,m1,1,50),d=indTdxSma(k,m2,1,50);
+  return{k,d,j:k.map((v,i)=>v==null||d[i]==null?null:3*v-2*d[i])};
+}
+function indRsi(bars,n){
+  if(!(n>=1))return indNulls(bars.length);
+  const gain=bars.map((b,i)=>i===0?null:Math.max(b.c-bars[i-1].c,0));
+  const abs=bars.map((b,i)=>i===0?null:Math.abs(b.c-bars[i-1].c));
+  const a=indTdxSma(gain,n,1),d=indTdxSma(abs,n,1);
+  return bars.map((_,i)=>i<n||a[i]==null||d[i]==null?null:d[i]===0?(a[i]===0?50:100):a[i]/d[i]*100);
+}
+function indWr(bars,n){ // WR=100*(HHV(H,N)-C)/(HHV(H,N)-LLV(L,N))，近 0 超买、近 100 超卖
+  if(!(n>=1))return indNulls(bars.length);
+  const hh=indHHV(bars.map(b=>b.h),n),ll=indLLV(bars.map(b=>b.l),n);
+  return bars.map((b,i)=>hh[i]==null||ll[i]==null?null:hh[i]===ll[i]?50:100*(hh[i]-b.c)/(hh[i]-ll[i]));
+}
+function indCci(bars,n){
+  const typ=bars.map(b=>(b.h+b.l+b.c)/3);
+  const ma=indMa(typ,n);
+  const dev=indWin(typ.length,n,(a,b)=>{
+    if(ma[b]==null)return null;
+    let s=0;
+    for(let i=a;i<=b;i++)s+=Math.abs(typ[i]-ma[b]);
+    return s/(b-a+1);
+  });
+  return typ.map((t,i)=>ma[i]==null||!dev[i]?null:(t-ma[i])/(0.015*dev[i]));
+}
+function indDmi(bars,n,mm){
+  const tr=indTR(bars);
+  const dmpRaw=bars.map((b,i)=>{
+    if(i===0)return 0;
+    const hd=b.h-bars[i-1].h,ld=bars[i-1].l-b.l;
+    return hd>0&&hd>ld?hd:0;
+  });
+  const dmmRaw=bars.map((b,i)=>{
+    if(i===0)return 0;
+    const hd=b.h-bars[i-1].h,ld=bars[i-1].l-b.l;
+    return ld>0&&ld>hd?ld:0;
+  });
+  const mtr=indEma(tr,n),dmp=indEma(dmpRaw,n),dmm=indEma(dmmRaw,n);
+  const pdi=bars.map((_,i)=>i<n||!mtr[i]?null:dmp[i]*100/mtr[i]);
+  const mdi=bars.map((_,i)=>i<n||!mtr[i]?null:dmm[i]*100/mtr[i]);
+  const dx=bars.map((_,i)=>pdi[i]==null||mdi[i]==null?null:(pdi[i]+mdi[i])===0?0:Math.abs(mdi[i]-pdi[i])/(mdi[i]+pdi[i])*100);
+  const adx=indEma(dx,mm);
+  const adxr=bars.map((_,i)=>adx[i]==null||i<mm||adx[i-mm]==null?null:(adx[i]+adx[i-mm])/2);
+  return{pdi,mdi,adx,adxr};
+}
+function indObv(bars){
+  let s=0;
+  return bars.map((b,i)=>{
+    if(i>0)s+=b.c>bars[i-1].c?(b.v||0):b.c<bars[i-1].c?-(b.v||0):0;
+    return s;
+  });
+}
+function indBias(bars,n){
+  if(!(n>=1))return indNulls(bars.length);
+  const ma=indMa(bars.map(b=>b.c),n);
+  return bars.map((b,i)=>ma[i]? (b.c-ma[i])/ma[i]*100:null);
+}
+function indPsy(bars,n){
+  const up=bars.map((b,i)=>i>0&&b.c>bars[i-1].c?1:0);
+  const out=indNulls(bars.length);
+  for(let i=n;i<bars.length;i++){
+    let s=0;
+    for(let j=i-n+1;j<=i;j++)s+=up[j];
+    out[i]=s/n*100;
+  }
+  return out;
+}
+function indRoc(bars,n){
+  return bars.map((b,i)=>i<n||!bars[i-n].c?null:100*(b.c-bars[i-n].c)/bars[i-n].c);
+}
+// === 指标计算结束 ===
+function indFmt(v,kind){
+  if(v==null||!Number.isFinite(v))return "—";
+  if(kind==="vol"){
+    const a=Math.abs(v),sg=v<0?"-":"";
+    if(a>=1e8)return sg+(a/1e8).toFixed(2)+"亿";
+    if(a>=1e4)return sg+(a/1e4).toFixed(1)+"万";
+    return v.toFixed(0);
+  }
+  if(kind==="price")return v===0?"0":fmt(v);
+  return v.toFixed(2);
+}
+// 副图定义：标题（含参数）/ 线 / 柱 / 参考线 / 刻度方式。kind 决定数值格式。
+function computeSubInd(bars,id){
+  const P=state.indP[id];
+  const line=(name,color,data)=>({name,color,data});
+  if(id==="macd"){
+    const {dif,dea,hist}=macd(bars,P.s,P.l,P.m);
+    return{title:"MACD("+P.s+","+P.l+","+P.m+")",kind:"price",symmetric:true,refs:[0],
+      bars:hist,barsName:"MACD",lines:[line("DIF",IND_C[0],dif),line("DEA",IND_C[1],dea)]};
+  }
+  if(id==="kdj"){
+    const {k,d,j}=indKdj(bars,P.n,P.m1,P.m2);
+    return{title:"KDJ("+P.n+","+P.m1+","+P.m2+")",kind:"num",fixed:[0,100],refs:[20,50,80],
+      lines:[line("K",IND_C[0],k),line("D",IND_C[1],d),line("J",IND_C[2],j)]};
+  }
+  if(id==="rsi"){
+    const ps=[P.p1,P.p2,P.p3];
+    return{title:"RSI("+ps.filter(Boolean).join(",")+")",kind:"num",fixed:[0,100],refs:[30,50,70],
+      lines:ps.map((p,i)=>p>0?line("RSI"+p,IND_C[i],indRsi(bars,p)):null).filter(Boolean)};
+  }
+  if(id==="wr"){
+    const ps=[P.p1,P.p2];
+    return{title:"WR("+ps.filter(Boolean).join(",")+")",kind:"num",fixed:[0,100],refs:[20,80],
+      lines:ps.map((p,i)=>p>0?line("WR"+p,IND_C[i],indWr(bars,p)):null).filter(Boolean)};
+  }
+  if(id==="cci"){
+    return{title:"CCI("+P.n+")",kind:"num",zero:true,includeRefs:true,refs:[-100,0,100],
+      lines:[line("CCI",IND_C[0],indCci(bars,P.n))]};
+  }
+  if(id==="dmi"){
+    const {pdi,mdi,adx,adxr}=indDmi(bars,P.n,P.mm);
+    return{title:"DMI("+P.n+","+P.mm+")",kind:"num",fixed:[0,50],refs:[25,50],
+      lines:[line("PDI","#f6465d",pdi),line("MDI","#2ebd85",mdi),line("ADX",IND_C[0],adx),line("ADXR",IND_C[1],adxr)]};
+  }
+  if(id==="obv"){
+    const obv=indObv(bars);
+    const lines=[line("OBV",IND_C[0],obv)];
+    if(P.m>0)lines.push(line("MAOBV"+P.m,IND_C[1],indMa(obv,P.m)));
+    return{title:"OBV"+(P.m>0?"("+P.m+")":""),kind:"vol",refs:[0],lines};
+  }
+  if(id==="bias"){
+    const ps=[P.p1,P.p2,P.p3];
+    return{title:"BIAS("+ps.filter(Boolean).join(",")+")",kind:"num",zero:true,refs:[0],
+      lines:ps.map((p,i)=>p>0?line("BIAS"+p,IND_C[i],indBias(bars,p)):null).filter(Boolean)};
+  }
+  if(id==="psy"){
+    const psy=indPsy(bars,P.n);
+    const lines=[line("PSY",IND_C[0],psy)];
+    if(P.m>0)lines.push(line("PSYMA"+P.m,IND_C[1],indMa(psy,P.m)));
+    return{title:"PSY("+P.n+(P.m>0?","+P.m:"")+")",kind:"num",fixed:[0,100],refs:[25,50,75],lines};
+  }
+  if(id==="roc"){
+    const roc=indRoc(bars,P.n);
+    const lines=[line("ROC",IND_C[0],roc)];
+    if(P.m>0)lines.push(line("MAROC"+P.m,IND_C[1],indMa(roc,P.m)));
+    return{title:"ROC("+P.n+(P.m>0?","+P.m:"")+")",kind:"num",zero:true,refs:[0],lines};
+  }
+  if(id==="atr"){
+    return{title:"ATR("+P.n+")",kind:"price",floor0:true,meanRef:true,refs:[],
+      lines:[line("ATR",IND_C[1],indMa(indTR(bars),P.n))]};
+  }
+  return null;
+}
+function indLinePath(ctx,data,start,end,xOf,yOf){
+  ctx.beginPath();
+  let started=false;
+  for(let i=start;i<end;i++){
+    const v=data[i];
+    if(v==null||!Number.isFinite(v)){started=false;continue;}
+    const x=xOf(i),y=yOf(v);
+    if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+}
+// 图例一律画在画布上方的读数区（DOM 分行换行），不进画布，避免与K线/读数遮挡
+function legendHtml(segs){
+  return (segs||[]).map(g=>'<span style="color:'+(g.color||"#8a97a5")+'">'+esc(g.t)+"</span>").join("");
+}
+// 副图：参考线 + 右侧刻度 + 柱/线 + 指标名与当前（十字线）数值
+function drawSubInd(ctx,g,bars,start,end,ci,xOf,bodyW){
+  const sub=computeSubInd(bars,state.subInd);
+  if(!sub||g.subH<=0)return[];
+  const top=g.subTop,h=g.subH;
+  ctx.strokeStyle="rgba(35,46,58,.8)";
+  ctx.beginPath();ctx.moveTo(g.padL,top-2);ctx.lineTo(g.padL+g.plotW,top-2);ctx.stroke();
+  const vals=[];
+  const collect=arr=>{for(let i=start;i<end;i++)if(arr[i]!=null&&Number.isFinite(arr[i]))vals.push(arr[i]);};
+  for(const l of sub.lines)collect(l.data);
+  if(sub.bars)collect(sub.bars);
+  if(!vals.length){
+    return[{t:sub.title+((sub.lines.length||sub.bars)?" 数据不足（K线根数不够算这个周期）":" 周期都填了 0，没有可画的线"),color:"#8a97a5"}];
+  }
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  if(sub.symmetric){
+    const m=Math.max(Math.abs(lo),Math.abs(hi),1e-9);lo=-m;hi=m;
+  }else if(sub.fixed){
+    const dLo=lo,dHi=hi;
+    lo=Math.min(sub.fixed[0],dLo);hi=Math.max(sub.fixed[1],dHi);
+    const r=(hi-lo)||1;
+    if(dLo<sub.fixed[0])lo-=r*0.05;
+    if(dHi>sub.fixed[1])hi+=r*0.05;
+  }else{
+    if(sub.zero){lo=Math.min(lo,0);hi=Math.max(hi,0);}
+    if(sub.includeRefs&&sub.refs.length){lo=Math.min(lo,...sub.refs);hi=Math.max(hi,...sub.refs);}
+    const pad=(hi-lo)*0.1||Math.abs(hi)*0.05||1;
+    lo-=pad;hi+=pad;
+    if(sub.floor0)lo=Math.max(0,lo);
+  }
+  if(hi<=lo)hi=lo+1;
+  const yOf=v=>top+3+(hi-v)/(hi-lo)*(h-6);
+  // 参考线（ATR 无通用参考位，画可见区均值并注明）
+  const refs=[...(sub.refs||[])];
+  let meanV=null;
+  if(sub.meanRef){meanV=vals.reduce((a,b)=>a+b,0)/vals.length;refs.push(meanV);}
+  const labelYs=[];
+  ctx.font="10px ui-monospace,monospace";ctx.textAlign="left";
+  const axisLabel=(v,text)=>{
+    const y=yOf(v);
+    if(labelYs.some(t=>Math.abs(t-y)<11))return;
+    labelYs.push(y);
+    ctx.fillStyle="#8a97a5";
+    ctx.fillText(text,g.padL+g.plotW+5,Math.max(top+9,Math.min(top+h-1,y+3)));
+  };
+  for(const r of refs){
+    if(r<lo||r>hi)continue;
+    ctx.strokeStyle=r===0?"rgba(138,151,165,.55)":"rgba(138,151,165,.32)";
+    ctx.setLineDash(r===0?[]:[4,4]);
+    ctx.beginPath();ctx.moveTo(g.padL,yOf(r));ctx.lineTo(g.padL+g.plotW,yOf(r));ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if(sub.bars){
+    const y0=yOf(0);
+    for(let i=start;i<end;i++){
+      const v=sub.bars[i];
+      if(v==null||!Number.isFinite(v))continue;
+      ctx.fillStyle=v>=0?"rgba(246,70,93,.6)":"rgba(46,189,133,.6)";
+      ctx.fillRect(xOf(i)-bodyW/2,Math.min(y0,yOf(v)),bodyW,Math.max(1,Math.abs(yOf(v)-y0)));
+    }
+  }
+  ctx.save();
+  ctx.beginPath();ctx.rect(g.padL,top,g.plotW,h);ctx.clip();
+  for(const l of sub.lines){
+    ctx.strokeStyle=l.color;ctx.lineWidth=1.2;
+    indLinePath(ctx,l.data,start,end,xOf,yOf);
+  }
+  ctx.restore();ctx.lineWidth=1;
+  // 右侧刻度：上下限优先，参考位不与之重叠才标
+  axisLabel(hi,indFmt(hi,sub.kind));
+  axisLabel(lo,indFmt(lo,sub.kind));
+  for(const r of refs)if(r>=lo&&r<=hi)axisLabel(r,meanV!=null&&r===meanV?"均值":indFmt(r,sub.kind==="price"?"price":"num"));
+  const segs=[{t:sub.title,color:"#e8edf2"}];
+  for(const l of sub.lines)segs.push({t:l.name+":"+indFmt(l.data[ci],sub.kind),color:l.color});
+  if(sub.bars)segs.push({t:sub.barsName+":"+indFmt(sub.bars[ci],sub.kind),color:sub.bars[ci]>=0?"#f6465d":"#2ebd85"});
+  if(meanV!=null)segs.push({t:"可见均值:"+indFmt(meanV,sub.kind),color:"#8a97a5"});
+  return segs;
+}
+// ---------- 指标控件：副图切换 + 参数面板 ----------
+function renderIndParams(){
+  const box=$("#indParams");
+  if(box.hidden)return;
+  const row=id=>{
+    const def=IND_DEFS[id];
+    return '<div class="indp-row"><b>'+esc(def.name)+"</b>"
+      +def.params.map(([k,label,,min,max,step])=>
+        "<label>"+esc(label)
+        +'<input type="number" data-ind="'+id+'" data-k="'+k+'" value="'+state.indP[id][k]
+        +'" min="'+min+'" max="'+max+'" step="'+step+'" aria-label="'+esc(def.name+" "+label)+'"></label>').join("")
+      +"</div>";
+  };
+  let h='<div class="indp-h">主图与成交量（周期填 0 = 不画这条线）</div>'
+    +["ma","boll","ema","sar","vol"].map(row).join("");
+  if(state.subInd!=="none")
+    h+='<div class="indp-h">当前副图</div>'+row(state.subInd);
+  h+='<div class="indp-foot"><button type="button" id="indReset">恢复默认参数</button>'
+    +'<span class="meta">改完即时重画；副图参数随当前选中的副图切换（先点副图指标再调它的参数）。默认值为通达信/同花顺常用参数，参数只记在当前页面会话里。</span></div>';
+  box.innerHTML=h;
+  for(const inp of box.querySelectorAll("input[data-ind]")){
+    const apply=normalize=>{
+      const id=inp.dataset.ind,k=inp.dataset.k;
+      const spec=IND_DEFS[id].params.find(p=>p[0]===k);
+      let v=Number(inp.value);
+      if(inp.value===""||!Number.isFinite(v)){if(normalize)inp.value=state.indP[id][k];return;}
+      v=Math.max(spec[3],Math.min(spec[4],v));
+      if(spec[5]>=1)v=Math.round(v);
+      else v=Math.round(v*10)/10;
+      state.indP[id][k]=v;
+      if(normalize)inp.value=v;
+      drawChart();
+    };
+    inp.addEventListener("input",()=>apply(false));
+    inp.addEventListener("change",()=>apply(true));
+  }
+  $("#indReset").onclick=()=>{state.indP=indDefaults();renderIndParams();drawChart();};
+}
+function initIndicators(){
+  const chips=$("#subIndChips");
+  chips.innerHTML=SUB_INDS.map(id=>
+    '<button type="button" data-sub="'+id+'" title="'+esc(IND_DEFS[id].name)+'" class="'+(state.subInd===id?"on":"")+'">'
+    +id.toUpperCase()+"</button>").join("")
+    +'<button type="button" data-sub="none" title="不显示副图">关闭</button>';
+  for(const b of chips.querySelectorAll("button"))b.onclick=()=>{
+    state.subInd=b.dataset.sub;
+    for(const x of chips.querySelectorAll("button"))x.classList.toggle("on",x===b);
+    renderIndParams();
+    drawChart();
+  };
+  $("#indParamBtn").onclick=()=>{
+    const box=$("#indParams");
+    box.hidden=!box.hidden;
+    $("#indParamBtn").classList.toggle("on",!box.hidden);
+    $("#indParamBtn").setAttribute("aria-expanded",String(!box.hidden));
+    renderIndParams();
+  };
+}
+
+// ---------- K线图（Canvas：蜡烛/主图指标/量与均量线/副图指标/辅助线/形态/Kronos虚线） ----------
 const PERIOD_MS={"15m":900_000,"1h":3600_000,"4h":4*3600_000,"1d":86400_000,"1w":7*86400_000};
 function chartGeometry(){
   const canvas=$("#chart");
   const rect=canvas.getBoundingClientRect();
   const W=Math.max(280,rect.width),H=Math.max(240,rect.height);
-  const axisW=56,padL=6,padT=22;
-  const macdH=state.toggles.macd?Math.round(H*0.16):0;
-  const volH=Math.round(H*0.13);
+  const axisW=56,padL=6,padT=10;
+  const isTrend=state.period==="trend";
+  const subH=!isTrend&&state.subInd!=="none"?Math.round(H*0.17):0;
+  const volH=Math.round(H*(isTrend?0.18:0.13));
   const timeH=18;
-  const priceH=H-padT-volH-macdH-timeH-8;
-  return{W,H,axisW,padL,padT,priceH,volTop:padT+priceH+4,volH,macdTop:padT+priceH+volH+8,macdH,plotW:W-padL-axisW};
+  const priceH=H-padT-volH-subH-timeH-8;
+  return{W,H,axisW,padL,padT,priceH,volTop:padT+priceH+4,volH,subTop:padT+priceH+volH+8,subH,plotW:W-padL-axisW};
 }
 function visibleRange(){
   const n=state.bars.length;
@@ -1721,6 +2309,125 @@ function visibleRange(){
   let end=state.view.end==null?n:state.view.end;
   end=Math.max(count,Math.min(end,n));
   return{start:end-count,end,count};
+}
+// 分时图：价格线（昨收上方红、下方绿）+ 黄色均价线 + 昨收基准虚线 + 成交量；
+// 有昨收时上下对称刻度（通达信式），横轴北京时间，午休/夜盘断点画竖虚线；
+// 读数全在画布上方读数区，画布里只有轴刻度。
+function drawTrendChart(ctx,g){
+  const bars=state.bars,meta=state.trendMeta||{base:null,baseLabel:"昨收"};
+  const base=meta.base,n=bars.length;
+  const ci=state.cross!=null&&state.cross>=0&&state.cross<n?state.cross:n-1;
+  let hi=-Infinity,lo=Infinity;
+  for(const b of bars){hi=Math.max(hi,b.h||b.c);lo=Math.min(lo,b.l||b.c);
+    if(b.avg!=null){hi=Math.max(hi,b.avg);lo=Math.min(lo,b.avg);}}
+  if(base!=null){
+    const range=Math.max(hi-base,base-lo,base*0.001)*1.12;
+    hi=base+range;lo=base-range;
+  }else{
+    const pad=(hi-lo)*0.08||hi*0.01;hi+=pad;lo-=pad;
+  }
+  const slotW=g.plotW/n;
+  state._slot={slotW,start:0};
+  const xOf=i=>g.padL+(i+0.5)*slotW;
+  const yOf=p=>g.padT+(hi-p)/(hi-lo)*g.priceH;
+  // 网格 + 右侧价格轴（基准线那一格标昨收价）
+  ctx.font="10px ui-monospace,monospace";ctx.textAlign="left";
+  const gridPs=base!=null?[hi,(hi+base)/2,base,(lo+base)/2,lo]
+    :[0,1,2,3,4].map(k=>lo+(hi-lo)*k/4);
+  for(const p of gridPs){
+    const y=yOf(p),isBase=base!=null&&p===base;
+    ctx.strokeStyle=isBase?"rgba(138,151,165,.75)":"rgba(35,46,58,.65)";
+    ctx.setLineDash(isBase?[5,4]:[]);
+    ctx.beginPath();ctx.moveTo(g.padL,y);ctx.lineTo(g.padL+g.plotW,y);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=isBase?"#c7d0da":"#8a97a5";
+    ctx.fillText(fmt(p),g.padL+g.plotW+5,Math.max(g.padT+8,Math.min(g.padT+g.priceH,y+3)));
+    if(base!=null&&!isBase&&(p===hi||p===lo)){
+      const pct=(p/base-1)*100;
+      ctx.fillStyle=pct>0?"rgba(246,70,93,.9)":"rgba(46,189,133,.9)";
+      ctx.fillText((pct>0?"+":"")+pct.toFixed(2)+"%",g.padL+4,p===hi?g.padT+10:g.padT+g.priceH-2);
+    }
+  }
+  // 时段断点（午休/夜盘转白天）竖虚线
+  ctx.strokeStyle="rgba(138,151,165,.28)";ctx.setLineDash([3,4]);
+  for(let i=1;i<n;i++)if(bars[i].t-bars[i-1].t>20*60000){
+    const x=g.padL+i*slotW;
+    ctx.beginPath();ctx.moveTo(x,g.padT);ctx.lineTo(x,g.volTop+g.volH);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // 成交量（比前一点涨红跌绿）
+  ctx.strokeStyle="rgba(35,46,58,.8)";
+  ctx.beginPath();ctx.moveTo(g.padL,g.volTop-2);ctx.lineTo(g.padL+g.plotW,g.volTop-2);ctx.stroke();
+  const vMax=Math.max(...bars.map(b=>b.v||0),1e-9);
+  const bodyW=Math.max(1,Math.min(10,slotW*0.72));
+  for(let i=0;i<n;i++){
+    const b=bars[i];
+    const up=i===0?(base==null||b.c>=base):b.c>=bars[i-1].c;
+    ctx.fillStyle=up?"rgba(246,70,93,.6)":"rgba(46,189,133,.6)";
+    const h=(b.v||0)/vMax*g.volH;
+    ctx.fillRect(xOf(i)-bodyW/2,g.volTop+g.volH-h,bodyW,Math.max(h,0));
+  }
+  // 价格线：逐段按昨收上下着色；无昨收用蓝色
+  ctx.lineWidth=1.7;ctx.lineJoin="round";
+  for(let i=1;i<n;i++){
+    ctx.strokeStyle=base==null?"#35c4ff":(bars[i].c>=base?"#f6465d":"#2ebd85");
+    ctx.beginPath();
+    ctx.moveTo(xOf(i-1),yOf(bars[i-1].c));ctx.lineTo(xOf(i),yOf(bars[i].c));ctx.stroke();
+  }
+  // 均价线
+  if(bars.some(b=>b.avg!=null)){
+    ctx.strokeStyle="#f0b90b";ctx.lineWidth=1.3;ctx.beginPath();
+    let started=false;
+    bars.forEach((b,i)=>{
+      if(b.avg==null){started=false;return;}
+      if(!started){ctx.moveTo(xOf(i),yOf(b.avg));started=true;}
+      else ctx.lineTo(xOf(i),yOf(b.avg));
+    });
+    ctx.stroke();
+  }
+  ctx.lineWidth=1;
+  // 最新点
+  const last=bars[n-1];
+  ctx.fillStyle=base==null?"#35c4ff":(last.c>=base?"#f6465d":"#2ebd85");
+  ctx.beginPath();ctx.arc(xOf(n-1),yOf(last.c),3,0,Math.PI*2);ctx.fill();
+  // 横轴北京时间（均匀取点，首尾对齐）
+  ctx.font="10px ui-monospace,monospace";ctx.fillStyle="#8a97a5";ctx.textAlign="center";
+  const tickN=g.plotW<360?4:6;
+  for(let k=0;k<tickN;k++){
+    const i=Math.round(k*(n-1)/(tickN-1));
+    ctx.fillText(bjHM(bars[i].t),Math.max(20,Math.min(g.padL+g.plotW-20,xOf(i))),g.H-5);
+  }
+  // 十字线
+  const cb=bars[ci];
+  if(state.cross!=null){
+    ctx.strokeStyle="rgba(232,237,242,.4)";ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(xOf(ci),g.padT);ctx.lineTo(xOf(ci),g.volTop+g.volH);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(g.padL,yOf(cb.c));ctx.lineTo(g.padL+g.plotW,yOf(cb.c));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle="#e8edf2";
+    ctx.beginPath();ctx.arc(xOf(ci),yOf(cb.c),3.2,0,Math.PI*2);ctx.fill();
+  }
+  // 读数区：时间/价/均价/涨跌幅/量 一行，图例与高低一行（窄屏自动换行）
+  const pct=base!=null?(cb.c/base-1)*100:null;
+  $("#ohlc").innerHTML="<span><b>"+esc(state.selected?state.selected.name:"")+"</b></span>"
+    +'<span class="dim">'+bjDateKey(cb.t).slice(5).replace("-","/")+" "+bjHM(cb.t)+"（北京时间）</span>"
+    +"<span>价 "+fmt(cb.c)+"</span>"
+    +(cb.avg!=null?'<span style="color:#f0b90b">均价 '+fmt(cb.avg)+"</span>":"")
+    +(pct!=null?'<span class="'+pctCls(pct)+'">'+pctTxt(pct)+"</span>":"")
+    +"<span>量 "+fmtVol(cb.v)+"</span>";
+  const dayHi=Math.max(...bars.map(b=>b.h||b.c)),dayLo=Math.min(...bars.map(b=>b.l||b.c));
+  $("#mainIndLegend").innerHTML=legendHtml([
+    {t:base!=null?"分时（红=基准上方 · 绿=下方）":"分时",color:"#35c4ff"},
+    {t:"均价",color:"#f0b90b"},
+    ...(base!=null?[{t:meta.baseLabel+" "+fmt(base),color:"#c7d0da"}]:[{t:"无昨收基准",color:"#8a97a5"}]),
+    {t:"高 "+fmt(dayHi),color:"#8a97a5"},
+    {t:"低 "+fmt(dayLo),color:"#8a97a5"},
+    {t:"最新 "+fmt(last.c)+(base!=null?" "+pctTxt((last.c/base-1)*100):""),
+      color:base==null?"#e8edf2":last.c>=base?"#f6465d":"#2ebd85"},
+  ]);
+  $("#volLegend").innerHTML=legendHtml([
+    {t:"成交量 合计 "+fmtVol(bars.reduce((a,b)=>a+(b.v||0),0)),color:"#8a97a5"}]);
+  $("#subIndLegend").innerHTML="";
 }
 function drawChart(){
   const canvas=$("#chart");
@@ -1734,9 +2441,11 @@ function drawChart(){
   if(!bars.length){
     ctx.fillStyle="#8a97a5";ctx.font="13px system-ui";ctx.textAlign="center";
     ctx.fillText("暂无K线数据",g.W/2,g.H/2);
-    $("#ohlc").textContent="";
+    $("#ohlc").textContent="";$("#mainIndLegend").innerHTML="";
+    $("#volLegend").innerHTML="";$("#subIndLegend").innerHTML="";
     return;
   }
+  if(state.period==="trend"){drawTrendChart(ctx,g);return;}
   const {start,end,count}=visibleRange();
   // Kronos 虚线占右侧空间（按时间换算成根数，最多 28 根宽）
   const kron=state.toggles.kronos?kronosForSelected():null;
@@ -1748,12 +2457,57 @@ function drawChart(){
   }
   const totalSlots=count+futureSlots;
   const slotW=g.plotW/totalSlots;
+  state._slot={slotW,start};
   const xOf=i=>g.padL+(i-start+0.5)*slotW;
   const vis=bars.slice(start,end);
   let hi=Math.max(...vis.map(b=>b.h)),lo=Math.min(...vis.map(b=>b.l));
   if(kronPts&&end>=bars.length){
     hi=Math.max(hi,...kronPts.map(p=>p.high));lo=Math.min(lo,...kronPts.map(p=>p.low));
   }
+  const ci=state.cross!=null&&state.cross>=start&&state.cross<end?state.cross:end-1;
+  const closes=bars.map(b=>b.c);
+  // 主图叠加指标：MA / BOLL / EMA 线 + SAR 点，图例数值随十字线（无十字线时为可见区最后一根）
+  const overlays=[],mainLegend=[];
+  let sarInd=null;
+  const leg=(t,color)=>mainLegend.push({t,color:color||"#8a97a5"});
+  if(state.toggles.ma){
+    [state.indP.ma.p1,state.indP.ma.p2,state.indP.ma.p3,state.indP.ma.p4].forEach((p,i)=>{
+      if(!(p>0))return;
+      const data=sma(closes,p);
+      overlays.push({color:IND_C[i],data,width:1.1});
+      leg("MA"+p+":"+fmt(data[ci]),IND_C[i]);
+    });
+  }
+  if(state.toggles.boll){
+    const P=state.indP.boll,boll=indBoll(bars,P.n,P.k);
+    const defs=[["UP","#f59e0b",boll.upper],["MID","#35c4ff",boll.mid],["LOW","#e879f9",boll.lower]];
+    leg("BOLL("+P.n+","+P.k+")","#e8edf2");
+    for(const [name,color,data] of defs){
+      overlays.push({color,data,width:1.3,inRange:true});
+      leg(name+":"+fmt(data[ci]),color);
+    }
+  }
+  if(state.toggles.ema){
+    const colors=["#fb923c","#4ade80","#f472b6"];
+    [state.indP.ema.p1,state.indP.ema.p2,state.indP.ema.p3].forEach((p,i)=>{
+      if(!(p>0))return;
+      const data=indEma(closes,p);
+      overlays.push({color:colors[i],data,width:1.2,inRange:true});
+      leg("EMA"+p+":"+fmt(data[ci]),colors[i]);
+    });
+  }
+  if(state.toggles.sar){
+    const P=state.indP.sar;
+    sarInd=indSar(bars,P.n,P.step,P.max);
+    const v=sarInd.data[ci];
+    leg("SAR("+P.n+","+P.step+","+P.max+"):"+(v==null?"—":fmt(v)+(sarInd.up[ci]?" 多头":" 空头")),
+      v==null?"#8a97a5":sarInd.up[ci]?"#f6465d":"#2ebd85");
+  }
+  $("#mainIndLegend").innerHTML=legendHtml(mainLegend);
+  // BOLL/EMA/SAR 参与主图刻度（MA 沿用原口径不撑刻度，超出部分裁掉不串到量区）
+  for(const o of overlays)if(o.inRange)
+    for(let i=start;i<end;i++)if(o.data[i]!=null&&Number.isFinite(o.data[i])){hi=Math.max(hi,o.data[i]);lo=Math.min(lo,o.data[i]);}
+  if(sarInd)for(let i=start;i<end;i++)if(sarInd.data[i]!=null){hi=Math.max(hi,sarInd.data[i]);lo=Math.min(lo,sarInd.data[i]);}
   const pad=(hi-lo)*0.07||hi*0.01;hi+=pad;lo-=pad;
   const yOf=p=>g.padT+(hi-p)/(hi-lo)*g.priceH;
   // 网格 + 价格轴
@@ -1771,7 +2525,6 @@ function drawChart(){
     ctx.fillStyle="#8a97a5";
     ctx.fillText(label,Math.max(34,Math.min(g.padL+g.plotW-34,xOf(i))),g.H-5);
   }
-  const closes=bars.map(b=>b.c);
   // 支撑阻力 + 趋势线
   if(state.toggles.levels){
     const lv=levels(bars);
@@ -1830,75 +2583,52 @@ function drawChart(){
     const y1=yOf(Math.max(b.o,b.c)),y2=yOf(Math.min(b.o,b.c));
     ctx.fillRect(x-bodyW/2,y1,bodyW,Math.max(1,y2-y1));
   }
-  // 均线
-  if(state.toggles.ma){
-    const maDefs=[[5,"#f0b90b"],[10,"#35c4ff"],[20,"#c084fc"],[60,"#94a3b8"]];
-    for(const [p,color] of maDefs){
-      const arr=sma(closes,p);
-      ctx.strokeStyle=color;ctx.lineWidth=1.1;ctx.beginPath();
-      let started=false;
-      for(let i=start;i<end;i++){
-        if(arr[i]==null)continue;
-        const x=xOf(i),y=yOf(arr[i]);
-        if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
-      }
-      ctx.stroke();ctx.lineWidth=1;
+  // 主图叠加线 + SAR 点（裁在价格区内）
+  if(overlays.length||sarInd){
+    ctx.save();
+    ctx.beginPath();ctx.rect(g.padL,g.padT,g.plotW,g.priceH);ctx.clip();
+    for(const o of overlays){
+      ctx.strokeStyle=o.color;ctx.lineWidth=o.width||1.1;
+      indLinePath(ctx,o.data,start,end,xOf,yOf);
     }
-    ctx.textAlign="left";ctx.font="10px system-ui";
-    maDefs.forEach(([p,color],k)=>{ctx.fillStyle=color;ctx.fillText("MA"+p,g.padL+4+k*38,14);});
+    if(sarInd){
+      const r=Math.max(1.6,Math.min(3.2,slotW*0.2));
+      for(let i=start;i<end;i++){
+        const v=sarInd.data[i];
+        if(v==null)continue;
+        ctx.fillStyle=sarInd.up[i]?"#f6465d":"#2ebd85";
+        ctx.beginPath();ctx.arc(xOf(i),yOf(v),r,0,Math.PI*2);ctx.fill();
+      }
+    }
+    ctx.restore();ctx.lineWidth=1;
   }
-  // BOLL / EMA / SAR 主图叠加
-  const lineMain=(arr,color)=>{ctx.strokeStyle=color;ctx.lineWidth=1.1;ctx.beginPath();let st=false;
-    for(let i=start;i<end;i++){if(arr[i]==null)continue;const x=xOf(i),y=yOf(arr[i]);if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);}ctx.stroke();ctx.lineWidth=1;};
-  if(state.toggles.boll){const b=indBOLL(bars,state.indP.BOLL[0],state.indP.BOLL[1]);
-    lineMain(b.up,"rgba(240,185,11,.85)");lineMain(b.mid,"rgba(53,196,255,.85)");lineMain(b.dn,"rgba(192,132,252,.85)");
-    ctx.fillStyle="#f0b90b";ctx.textAlign="left";ctx.fillText("BOLL("+state.indP.BOLL.join(",")+")",g.padL+170,14);}
-  if(state.toggles.ema){lineMain(ema(closes,12),"rgba(246,70,93,.8)");lineMain(ema(closes,26),"rgba(46,189,133,.8)");
-    ctx.fillStyle="#f6465d";ctx.textAlign="left";ctx.fillText("EMA12/26",g.padL+260,14);}
-  if(state.toggles.sar){const sar=indSAR(bars);ctx.fillStyle="#35c4ff";
-    for(let i=start;i<end;i++){ctx.beginPath();ctx.arc(xOf(i),yOf(sar[i]),1.8,0,Math.PI*2);ctx.fill();}}
-  // 量
-  const vMax=Math.max(...vis.map(b=>b.v),1);
+  // 量 + 均量线
+  ctx.strokeStyle="rgba(35,46,58,.8)";
+  ctx.beginPath();ctx.moveTo(g.padL,g.volTop-2);ctx.lineTo(g.padL+g.plotW,g.volTop-2);ctx.stroke();
+  const volMas=[state.indP.vol.p1,state.indP.vol.p2].map((p,i)=>
+    p>0?{name:"MA"+p,color:IND_C[i],data:indMa(bars.map(b=>b.v||0),p)}:null).filter(Boolean);
+  let vMax=Math.max(...vis.map(b=>b.v||0),1);
+  for(const m of volMas)for(let i=start;i<end;i++)if(m.data[i]!=null)vMax=Math.max(vMax,m.data[i]);
+  const yVol=v=>g.volTop+g.volH-v/vMax*g.volH;
   for(let i=start;i<end;i++){
     const b=bars[i],x=xOf(i);
     ctx.fillStyle=b.c>=b.o?"rgba(246,70,93,.55)":"rgba(46,189,133,.55)";
-    const h=b.v/vMax*g.volH;
+    const h=(b.v||0)/vMax*g.volH;
     ctx.fillRect(x-bodyW/2,g.volTop+g.volH-h,bodyW,h);
   }
-  ctx.fillStyle="#8a97a5";ctx.textAlign="left";ctx.fillText("量 "+fmtVol(vMax),g.padL+4,g.volTop+10);
-  {const vols=bars.map(b=>b.v);for(const [p,color] of [[5,"#f0b90b"],[10,"#35c4ff"]]){
-    const arr=sma(vols,p);ctx.strokeStyle=color;ctx.beginPath();let st=false;
-    for(let i=start;i<end;i++){if(arr[i]==null)continue;const x=xOf(i),y=g.volTop+g.volH-arr[i]/vMax*g.volH;
-      if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);}ctx.stroke();}}
-  // 副图指标（可切换）
-  if(state.toggles.macd){
-    const spec=subIndicatorSpec(bars);
-    let sMin=Infinity,sMax=-Infinity;
-    for(const ln of spec.lines)for(let i=start;i<end;i++){const v=ln.arr[i];if(v!=null&&isFinite(v)){sMin=Math.min(sMin,v);sMax=Math.max(sMax,v);}}
-    if(spec.hist)for(let i=start;i<end;i++){sMin=Math.min(sMin,spec.hist[i]);sMax=Math.max(sMax,spec.hist[i]);}
-    if(spec.fixed){sMin=spec.fixed[0];sMax=spec.fixed[1];}
-    if(!isFinite(sMin)){sMin=0;sMax=1;}
-    const sp=(sMax-sMin)*0.08||1;sMin-=sp;sMax+=sp;
-    const yS=v=>g.macdTop+(sMax-v)/(sMax-sMin)*g.macdH;
-    ctx.font="10px ui-monospace,monospace";
-    for(const r of (spec.refs||[])){if(r<sMin||r>sMax)continue;
-      ctx.strokeStyle="rgba(35,46,58,.9)";ctx.setLineDash([3,3]);ctx.beginPath();
-      ctx.moveTo(g.padL,yS(r));ctx.lineTo(g.padL+g.plotW,yS(r));ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle="#5b6b7a";ctx.textAlign="left";ctx.fillText(String(r),g.padL+g.plotW+5,yS(r)+3);}
-    if(spec.hist)for(let i=start;i<end;i++){
-      ctx.fillStyle=spec.hist[i]>=0?"rgba(246,70,93,.6)":"rgba(46,189,133,.6)";
-      ctx.fillRect(xOf(i)-bodyW/2,Math.min(yS(0),yS(spec.hist[i])),bodyW,Math.max(1,Math.abs(yS(spec.hist[i])-yS(0))));}
-    for(const ln of spec.lines){ctx.strokeStyle=ln.color;ctx.beginPath();let st=false;
-      for(let i=start;i<end;i++){const v=ln.arr[i];if(v==null||!isFinite(v)){st=false;continue;}
-        const x=xOf(i),y=yS(v);if(!st){ctx.moveTo(x,y);st=true;}else ctx.lineTo(x,y);}ctx.stroke();}
-    ctx.textAlign="left";let lx=g.padL+4;
-    const ci2=state.cross!=null&&state.cross>=start&&state.cross<end?state.cross:end-1;
-    ctx.fillStyle="#8a97a5";ctx.fillText(state.subInd+"("+(state.indP[state.subInd]||[]).join(",")+")",lx,g.macdTop+10);
-    lx+=ctx.measureText(state.subInd+"("+(state.indP[state.subInd]||[]).join(",")+")").width+8;
-    for(const ln of spec.lines){const v=ln.arr[ci2];ctx.fillStyle=ln.color;
-      const txt=ln.label+" "+(v==null?"—":Math.abs(v)>=10000?fmtVol(v):v.toFixed(2));
-      ctx.fillText(txt,lx,g.macdTop+10);lx+=ctx.measureText(txt).width+8;}
+  ctx.save();
+  ctx.beginPath();ctx.rect(g.padL,g.volTop,g.plotW,g.volH);ctx.clip();
+  for(const m of volMas){
+    ctx.strokeStyle=m.color;ctx.lineWidth=1.2;
+    indLinePath(ctx,m.data,start,end,xOf,yVol);
   }
+  ctx.restore();ctx.lineWidth=1;
+  $("#volLegend").innerHTML=legendHtml(
+    [{t:"VOL:"+indFmt(bars[ci].v||0,"vol"),color:"#e8edf2"}]
+      .concat(volMas.map(m=>({t:m.name+":"+indFmt(m.data[ci],"vol"),color:m.color}))));
+  // 副图指标（MACD/KDJ/RSI/WR/CCI/DMI/OBV/BIAS/PSY/ROC/ATR 可切换）
+  $("#subIndLegend").innerHTML=state.subInd!=="none"
+    ?legendHtml(drawSubInd(ctx,g,bars,start,end,ci,xOf,bodyW)):"";
   // Kronos 虚线 + 区间带
   if(kronPts&&end>=bars.length){
     const lastI=bars.length-1,lastT=bars[lastI].t;
@@ -1915,20 +2645,21 @@ function drawChart(){
     ctx.fillStyle="#35c4ff";ctx.textAlign="right";ctx.font="11px system-ui";
     ctx.fillText("Kronos预测",g.padL+g.plotW-4,g.padT+12);
   }
-  // 十字线
-  const ci=state.cross!=null&&state.cross>=start&&state.cross<end?state.cross:end-1;
+  // 十字线（竖线贯穿价格/量/副图，各指标数值随之显示）
   const cb=bars[ci];
   if(state.cross!=null){
     ctx.strokeStyle="rgba(232,237,242,.35)";ctx.setLineDash([3,3]);
-    ctx.beginPath();ctx.moveTo(xOf(ci),g.padT);ctx.lineTo(xOf(ci),g.padT+g.priceH);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(xOf(ci),g.padT);ctx.lineTo(xOf(ci),g.subH?g.subTop+g.subH:g.volTop+g.volH);ctx.stroke();
     ctx.beginPath();ctx.moveTo(g.padL,yOf(cb.c));ctx.lineTo(g.padL+g.plotW,yOf(cb.c));ctx.stroke();
     ctx.setLineDash([]);
   }
   const chgPct=ci>0?(cb.c/bars[ci-1].c-1)*100:0;
-  $("#ohlc").innerHTML=esc(state.selected?state.selected.name:"")+" "
-    +bjLabel(cb.t,state.period!=="1d"&&state.period!=="1w")+"（北京时间）"
-    +" 开"+fmt(cb.o)+" 高"+fmt(cb.h)+" 低"+fmt(cb.l)+" 收"+fmt(cb.c)
-    +' <span class="'+pctCls(chgPct)+'">'+pctTxt(chgPct)+"</span> 量"+fmtVol(cb.v);
+  $("#ohlc").innerHTML="<span><b>"+esc(state.selected?state.selected.name:"")+"</b></span>"
+    +'<span class="dim">'+bjLabel(cb.t,state.period!=="1d"&&state.period!=="1w")+"（北京时间）</span>"
+    +"<span>开 "+fmt(cb.o)+"</span><span>高 "+fmt(cb.h)+"</span>"
+    +"<span>低 "+fmt(cb.l)+"</span><span>收 "+fmt(cb.c)+"</span>"
+    +'<span class="'+pctCls(chgPct)+'">'+pctTxt(chgPct)+"</span>"
+    +"<span>量 "+fmtVol(cb.v)+"</span>";
 }
 // 图表手势：拖动平移、双指/滚轮缩放、点按十字线
 function initChartGestures(){
@@ -1939,8 +2670,9 @@ function initChartGestures(){
     const rect=canvas.getBoundingClientRect();
     const g=chartGeometry();
     const {start,count}=visibleRange();
-    const slotW=g.plotW/count;
-    return Math.round(start+(clientX-rect.left-g.padL)/slotW-0.5);
+    // 用最近一次绘制的真实槽宽（含 Kronos 右侧占位），十字线不偏移
+    const slot=state._slot&&state._slot.start===start?state._slot:{slotW:g.plotW/count,start};
+    return Math.round(slot.start+(clientX-rect.left-g.padL)/slot.slotW-0.5);
   };
   canvas.addEventListener("pointerdown",e=>{
     canvas.setPointerCapture(e.pointerId);
@@ -1953,7 +2685,23 @@ function initChartGestures(){
     }
   });
   canvas.addEventListener("pointermove",e=>{
-    if(!pointers.has(e.pointerId))return;
+    if(!pointers.has(e.pointerId)){
+      // 桌面悬停：十字线跟随鼠标（分时看该分钟读数，K线看该根读数）
+      if(e.pointerType==="mouse"&&pointers.size===0&&state.bars.length){
+        const i=Math.max(0,Math.min(state.bars.length-1,idxAt(e.clientX)));
+        const {start,end}=visibleRange();
+        if(i>=start&&i<end&&i!==state.cross){state.cross=i;drawChart();}
+      }
+      return;
+    }
+    if(state.period==="trend"){
+      // 分时始终显示整个交易时段，拖动只移动十字线，不平移缩放
+      if(state.bars.length){
+        const i=Math.max(0,Math.min(state.bars.length-1,idxAt(e.clientX)));
+        if(i!==state.cross){state.cross=i;drawChart();}
+      }
+      moved=true;return;
+    }
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const n=state.bars.length;if(!n)return;
     if(pointers.size===2&&pinchStart){
@@ -1989,6 +2737,7 @@ function initChartGestures(){
   canvas.addEventListener("pointerup",endPointer);
   canvas.addEventListener("pointercancel",endPointer);
   canvas.addEventListener("wheel",e=>{
+    if(state.period==="trend")return; // 分时整段显示，滚轮照常滚页面
     e.preventDefault();
     const n=state.bars.length;if(!n)return;
     const factor=e.deltaY>0?1.15:0.87;
@@ -2001,6 +2750,11 @@ function initChartGestures(){
 }
 function renderAnalysis(){
   const bars=state.bars;
+  if(state.period==="trend"){
+    $("#signals").innerHTML='<div class="empty">分时模式不做信号判定，切到 15分 及以上周期看信号。</div>';
+    $("#patterns").innerHTML='<div class="empty">分时模式不做形态识别，切到 15分 及以上周期看形态。</div>';
+    return;
+  }
   if(bars.length<10){
     $("#signals").innerHTML='<div class="empty">K线数量不足，信号仅供参考</div>';
     $("#patterns").innerHTML='<div class="empty">K线数量不足，形态无法识别</div>';
@@ -2972,11 +3726,11 @@ async function emHisBars(secid,period,fqt,vopt){
   }
   throw lastErr||new Error("东方财富K线无响应");
 }
-async function emTrendBars(secid){
+async function emTrendBars(secid,maxHosts){
   const j=await emOptJson("/api/qt/stock/trends2/get",{secid,
     fields1:"f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",
     fields2:"f51,f53,f54,f55,f56,f57,f58",iscr:"0",iscca:"0",
-    ut:"f057cbcbce2a86e2866ab8877db1d059",ndays:"1"},6);
+    ut:"f057cbcbce2a86e2866ab8877db1d059",ndays:"1"},maxHosts||6);
   const bars=[];
   for(const line of (j.data&&j.data.trends)||[]){
     const f=String(line).split(",");
@@ -4461,26 +5215,7 @@ function initNewPanels(){
 // ---------- 初始化 ----------
 function init(){
   renderTabs();
-  $("#periods").innerHTML=PERIODS.map(([v,label])=>'<button type="button" data-p="'+v+'" class="'+(state.period===v?"on":"")+'">'+label+"</button>").join("");
-  for(const b of $("#periods").querySelectorAll("button"))b.onclick=()=>{
-    state.period=b.dataset.p;
-    for(const x of $("#periods").querySelectorAll("button"))x.classList.toggle("on",x===b);
-    loadKlines();
-  };
-  
-  const renderIndParams=()=>{
-    const box=$("#indParams");const P=state.indP[state.subInd]||[];
-    box.innerHTML=P.map((v,k)=>'<label style="margin-left:6px">参数'+(k+1)+' <input type="number" min="1" max="250" step="1" value="'+v+'" data-k="'+k+'" style="width:52px"></label>').join("")
-      +'<label style="margin-left:10px">BOLL <input type="number" id="bollN" min="2" max="250" value="'+state.indP.BOLL[0]+'" style="width:52px">,<input type="number" id="bollK" min="0.5" max="5" step="0.5" value="'+state.indP.BOLL[1]+'" style="width:44px"></label>';
-    for(const inp of box.querySelectorAll("input[data-k]"))inp.onchange=()=>{
-      const v=Math.max(1,Math.min(250,parseInt(inp.value)||1));state.indP[state.subInd][+inp.dataset.k]=v;drawChart();};
-    $("#bollN").onchange=e=>{state.indP.BOLL[0]=Math.max(2,parseInt(e.target.value)||20);drawChart();};
-    $("#bollK").onchange=e=>{state.indP.BOLL[1]=Math.max(0.5,parseFloat(e.target.value)||2);drawChart();};
-  };
-  $("#subInd").onchange=e=>{state.subInd=e.target.value;state.toggles.macd=true;
-    const btn=$('#toggles button[data-t="macd"]');if(btn)btn.classList.add("on");
-    renderIndParams();drawChart();};
-  renderIndParams();
+  renderPeriods();
   for(const b of $("#toggles").querySelectorAll("button"))b.onclick=()=>{
     const k=b.dataset.t;state.toggles[k]=!state.toggles[k];
     b.classList.toggle("on",state.toggles[k]);drawChart();
@@ -4521,6 +5256,7 @@ function init(){
   document.addEventListener("click",e=>{
     if(!e.target.closest(".searchbox"))$("#searchResults").hidden=true;
   });
+  initIndicators();
   initChartGestures();
   initRandom();
   initNewPanels();
