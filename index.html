@@ -2833,7 +2833,7 @@ async function fillUsMembers(etf){
   const list=US_HOLDINGS[etf]||[];
   const head='<div class="empty" style="text-align:left">前'+list.length+'大持仓 · 名单 '+US_HOLDINGS_DATE+' 拉取（Yahoo） · 按当天涨幅排 <button type="button" data-etfk="'+esc(etf)+'">看 ETF K线</button></div>';
   if(!list.length){box.innerHTML=head+'<div class="empty">该题材持仓名单暂无</div>';bindEtfK(box);return;}
-  let rows=usMemberCache.get(etf);
+  let cached=usMemberCache.get(etf);let rows=cached&&Date.now()-cached.at<25000?cached.rows:null;
   if(!rows){
     box.innerHTML=head+'<div class="empty">成分股行情加载中…</div>';bindEtfK(box);
     const refs=list.map(([sym,name])=>usMemberRef(sym,name));
@@ -2845,7 +2845,7 @@ async function fillUsMembers(etf){
     if(miss2.length){try{const tx=await tencentQuotes(miss2);for(const r of miss2){const q=tx.get(refKey(r));if(q)quotes.set(r.id,q);}}catch(e){}}
     rows=list.map(([sym,name,w],i)=>({sym,name,w,q:quotes.get(usMemberRef(sym,name).id)||null}))
       .sort((a,b)=>((b.q&&b.q.changePct)??-Infinity)-((a.q&&a.q.changePct)??-Infinity));
-    usMemberCache.set(etf,rows);
+    if(rows.some(r=>r.q))usMemberCache.set(etf,{at:Date.now(),rows});
   }
   if(openUsTheme!==etf)return;
   box.innerHTML=head+rows.map((r,i)=>
