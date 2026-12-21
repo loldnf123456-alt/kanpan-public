@@ -1228,6 +1228,8 @@ const US_THEMES=[
   ["XLY","可选消费","107"],["XLP","日常消费","107"],["XLU","公用事业","107"],["XLRE","房地产","107"],
   ["XLC","通信服务","107"],["GDX","金矿股","107"],
 ].map(([etf,name,mkt])=>({etf,name,ref:R(etf,name+"（"+etf+"）","美股",mkt+"."+etf,"us"+etf,etf)}));
+const US_HOLDINGS_DATE="2026-12-21";
+const US_HOLDINGS={"XLK":[["AAPL","Apple Inc",17.38],["NVDA","NVIDIA Corp",12.42],["MSFT","Microsoft Corp",12.17],["AVGO","Broadcom Inc",5.19],["AMD","Advanced Micro Devices Inc",4.25],["MU","Micron Technology Inc",3.48],["PLTR","Palantir Technologies Inc Ordinary Shares - Class A",2.64],["CSCO","Cisco Systems Inc",2.63],["PANW","Palo Alto Networks Inc",2.24],["INTC","Intel Corp",2.0]],"SMH":[["NVDA","NVIDIA Corp",17.67],["TSM","Taiwan Semiconductor Manufacturing Co Ltd ADR",9.91],["AVGO","Broadcom Inc",6.41],["TXN","Texas Instruments Inc",6.36],["AMD","Advanced Micro Devices Inc",5.35],["QCOM","Qualcomm Inc",5.02],["ADI","Analog Devices Inc",4.9],["KLAC","KLA Corp",4.55],["ASML","ASML Holding NV ADR",4.53],["MU","Micron Technology Inc",4.13]],"IGV":[["PANW","Palo Alto Networks Inc",10.48],["PLTR","Palantir Technologies Inc Ordinary Shares - Class A",8.63],["MSFT","Microsoft Corp",8.61],["CRWD","CrowdStrike Holdings Inc Class A",8.4],["ORCL","Oracle Corp",6.75],["APP","AppLovin Corp Ordinary Shares - Class A",4.09],["CRM","Salesforce Inc",3.65],["ADBE","Adobe Inc",3.32],["FTNT","Fortinet Inc",3.29],["NOW","ServiceNow Inc",3.18]],"CIBR":[["PANW","Palo Alto Networks Inc",8.35],["CRWD","CrowdStrike Holdings Inc Class A",8.05],["CSCO","Cisco Systems Inc",7.02],["AVGO","Broadcom Inc",6.92],["FTNT","Fortinet Inc",6.68],["ZS","Zscaler Inc",4.78],["OKTA","Okta Inc Class A",4.65],["NET","Cloudflare Inc",4.3],["RBRK","Rubrik Inc Class A Shares",2.79],["FFIV","F5 Inc",2.71]],"BOTZ":[["ISRG","Intuitive Surgical Inc",10.36],["6861.T","Keyence Corp",8.68],["6954.T","Fanuc Corp",8.54],["ABBN.SW","ABB Ltd",7.56],["NVDA","NVIDIA Corp",6.11],["6273.T","SMC Corp",4.59],["300124.SZ","Shenzhen Inovance Technology Co Ltd Class A",3.14],["6383.T","Daifuku Co Ltd",3.03],["TSLA","Tesla Inc",2.61],["277810.KQ","Rainbow Robotics Ordinary Shares",2.44]],"ARKK":[["TSLA","Tesla Inc",13.19],["SPCX","Space Exploration Technologies Corp Class A",9.17],["TEM","Tempus AI Inc Class A common stock",5.18],["TWST","Twist Bioscience Corp",3.51],["CRCL","Circle Internet Group Inc Ordinary Shares - Class A",3.51],["SHOP","Shopify Inc Registered Shs -A- Subord Vtg",3.21],["COIN","Coinbase Global Inc Ordinary Shares - Class A",3.18],["ANT","Anthropic, PBC Ordinary Shares - Class A",2.98],["XYZ","Block Inc Class A",2.79]],"XLF":[["BRK-B","Berkshire Hathaway Inc Class B",13.35],["JPM","JPMorgan Chase & Co",10.7],["V","Visa Inc Class A",9.12],["MA","Mastercard Inc Class A",6.7],["BAC","Bank of America Corp",3.95],["WFC","Wells Fargo & Co",3.07],["GS","The Goldman Sachs Group Inc",3.02],["MS","Morgan Stanley",2.57],["C","Citigroup Inc",2.45],["BLK","BlackRock Inc",2.09]],"XLE":[["XOM","ExxonMobil Holdings Corp",23.6],["CVX","Chevron Corp",18.55],["COP","ConocoPhillips",7.37],["PSX","Phillips 66",4.43],["MPC","Marathon Petroleum Corp",4.37],["WMB","Williams Companies Inc",4.23],["EOG","EOG Resources Inc",4.19],["VLO","Valero Energy Corp",4.1],["SLB","SLB Ltd",3.87],["KMI","Kinder Morgan Inc Class P",3.31]],"XLV":[["LLY","Eli Lilly and Co",16.77],["JNJ","Johnson & Johnson",9.82],["ABBV","AbbVie Inc",7.73],["MRK","Merck & Co Inc",5.27],["UNH","UnitedHealth Group Inc",4.79],["TMO","Thermo Fisher Scientific Inc",3.82],["AMGN","Amgen Inc",3.79],["GILD","Gilead Sciences Inc",3.26],["ABT","Abbott Laboratories",2.76],["PFE","Pfizer Inc",2.45]],"IBB":[["GILD","Gilead Sciences Inc",9.04],["AMGN","Amgen Inc",8.2],["VRTX","Vertex Pharmaceuticals Inc",7.18],["REGN","Regeneron Pharmaceuticals Inc",6.42],["MRNA","Moderna Inc",5.95],["ARGX","argenx SE ADR",3.71],["NTRA","Natera Inc",2.88],["BIIB","Biogen Inc",2.56],["INSM","Insmed Inc",2.45],["ONC","BeOne Medicines Ltd ADR",2.42]],"XLI":[["GE","GE Aerospace",6.49],["RTX","RTX Corp",5.06],["CAT","Caterpillar Inc",4.96],["GEV","GE Vernova Inc",3.9],["UNP","Union Pacific Corp",3.35],["DE","Deere & Co",3.12],["BA","Boeing Co",2.55],["UBER","Uber Technologies Inc",2.54],["ETN","Eaton Corp PLC",2.42],["ADP","Automatic Data Processing Inc",2.36]],"XLB":[["LIN","Linde PLC",13.5],["NEM","Newmont Corp",6.14],["VMC","Vulcan Materials Co",5.42],["ECL","Ecolab Inc",5.29],["SHW","Sherwin-Williams Co",5.22],["CRH","CRH PLC",5.02],["APD","Air Products and Chemicals Inc",5.01],["MLM","Martin Marietta Materials Inc",4.99],["NUE","Nucor Corp",4.67],["STLD","Steel Dynamics Inc",4.24]],"XLY":[["AMZN","Amazon.com Inc",21.99],["TSLA","Tesla Inc",18.65],["HD","The Home Depot Inc",5.67],["MCD","McDonald's Corp",4.61],["TJX","TJX Companies Inc",3.87],["LOW","Lowe's Companies Inc",3.35],["SBUX","Starbucks Corp",3.14],["BKNG","Booking Holdings Inc",2.84],["MAR","Marriott International Inc Class A",2.27],["HLT","Hilton Worldwide Holdings Inc",2.09]],"XLP":[["WMT","Walmart Inc",11.55],["COST","Costco Wholesale Corp",9.54],["PG","Procter & Gamble Co",8.01],["KO","Coca-Cola Co",7.4],["PM","Philip Morris International Inc",5.68],["MO","Altria Group Inc",4.53],["CL","Colgate-Palmolive Co",4.51],["TGT","Target Corp",4.37],["MDLZ","Mondelez International Inc Class A",4.32],["PEP","PepsiCo Inc",4.18]],"XLU":[["NEE","NextEra Energy Inc",12.99],["SO","Southern Co",7.96],["DUK","Duke Energy Corp",7.48],["CEG","Constellation Energy Corp",5.79],["AEP","American Electric Power Co Inc",5.07],["D","Dominion Energy Inc",4.39],["SRE","Sempra",3.78],["XEL","Xcel Energy Inc",3.7],["ETR","Entergy Corp",3.69],["EXC","Exelon Corp",3.47]],"XLRE":[["WELL","Welltower Inc",11.72],["PLD","Prologis Inc",7.98],["EQIX","Equinix Inc",6.43],["AMT","American Tower Corp",5.7],["SPG","Simon Property Group Inc",5.09],["PSA","Public Storage",5.04],["VMRK","Vivmark Residential",4.47],["O","Realty Income Corp",4.42],["VTR","Ventas Inc",4.37],["CBRE","CBRE Group Inc Class A",4.35]],"XLC":[["META","Meta Platforms Inc Class A",20.5],["GOOGL","Alphabet Inc Class A",10.57],["GOOG","Alphabet Inc Class C",8.46],["APP","AppLovin Corp Ordinary Shares - Class A",6.32],["DIS","The Walt Disney Co",5.82],["TTWO","Take-Two Interactive Software Inc",5.31],["CMCSA","Comcast Corp Class A",4.91],["TMUS","T-Mobile US Inc",4.5],["VZ","Verizon Communications Inc",4.48],["T","AT&T Inc",4.33]],"GDX":[["AEM.TO","Agnico Eagle Mines Ltd",11.59],["NEM","Newmont Corp",11.44],["ABX.TO","Barrick Mining Corp",7.93],["FNV.TO","Franco-Nevada Corp",6.18],["WPM.TO","Wheaton Precious Metals Corp",6.04],["AU","Anglogold Ashanti PLC",4.77],["GFI","Gold Fields Ltd ADR",4.26],["K.TO","Kinross Gold Corp",3.5],["NST.AX","Northern Star Resources Ltd",2.98],["RGLD","Royal Gold Inc",2.39]]};
 const US_INDICES=[R("^GSPC","标普500","美股","100.SPX","usINX","^GSPC"),R("^IXIC","纳斯达克","美股","100.NDX","usIXIC","^IXIC"),R("^DJI","道指","美股","100.DJIA","usDJI","^DJI"),R("^VIX","VIX恐慌指数","美股","100.VIX",null,"^VIX")];
 const MARKETS=["全部","A股","港股","美股","期货","数字货币","自选"];
 const PERIODS=[["trend","分时"],["15m","15分"],["1h","1小时"],["4h","4小时"],["1d","日线"],["1w","周线"]];
@@ -2815,6 +2817,54 @@ async function loadUs(){
   }
   renderUs();
 }
+let openUsTheme=null;const usMemberCache=new Map();
+function usMemberRef(sym,name){
+  const clean=sym.replace(/[^A-Za-z0-9.\-]/g,"");
+  return R(clean,name+"（"+clean+"）","美股","105."+clean,"us"+clean.replace(/[-.]/g,""),clean);
+}
+async function toggleUsMembers(etf){
+  const box=$("#usmembers-"+etf);if(!box)return;
+  if(openUsTheme===etf&&!box.hidden){box.hidden=true;openUsTheme=null;return;}
+  openUsTheme=etf;box.hidden=false;fillUsMembers(etf);
+}
+async function fillUsMembers(etf){
+  const box=$("#usmembers-"+etf);if(!box||box.hidden)return;
+  const theme=US_THEMES.find(t=>t.etf===etf);
+  const list=US_HOLDINGS[etf]||[];
+  const head='<div class="empty" style="text-align:left">前'+list.length+'大持仓 · 名单 '+US_HOLDINGS_DATE+' 拉取（Yahoo） · 按当天涨幅排 <button type="button" data-etfk="'+esc(etf)+'">看 ETF K线</button></div>';
+  if(!list.length){box.innerHTML=head+'<div class="empty">该题材持仓名单暂无</div>';bindEtfK(box);return;}
+  let rows=usMemberCache.get(etf);
+  if(!rows){
+    box.innerHTML=head+'<div class="empty">成分股行情加载中…</div>';bindEtfK(box);
+    const refs=list.map(([sym,name])=>usMemberRef(sym,name));
+    const quotes=new Map();
+    try{const em=await emQuotes(refs);for(const r of refs){const q=em.get(r.secid);if(q)quotes.set(r.id,q);}}catch(e){}
+    const miss1=refs.filter(r=>!quotes.has(r.id)).map(r=>({...r,secid:"107."+r.id}));
+    if(miss1.length){try{const em=await emQuotes(miss1);for(const r of miss1){const q=em.get(r.secid);if(q)quotes.set(r.id,q);}}catch(e){}}
+    const miss2=refs.filter(r=>!quotes.has(r.id));
+    if(miss2.length){try{const tx=await tencentQuotes(miss2);for(const r of miss2){const q=tx.get(refKey(r));if(q)quotes.set(r.id,q);}}catch(e){}}
+    rows=list.map(([sym,name,w],i)=>({sym,name,w,q:quotes.get(usMemberRef(sym,name).id)||null}))
+      .sort((a,b)=>((b.q&&b.q.changePct)??-Infinity)-((a.q&&a.q.changePct)??-Infinity));
+    usMemberCache.set(etf,rows);
+  }
+  if(openUsTheme!==etf)return;
+  box.innerHTML=head+rows.map((r,i)=>
+    '<button type="button" class="row" data-member="'+esc(r.sym)+'"><span class="num" style="color:var(--dim);min-width:22px">'+(i+1)+"</span>"
+    +'<span class="grow">'+esc(r.name)+'<span class="sub">'+esc(r.sym)+' · 权重 '+(r.w!=null?r.w.toFixed(2)+"%":"—")+"</span></span>"
+    +(r.q?'<span class="num '+pctCls(r.q.changePct)+'">'+priceTxt(r.q.price)+'</span><span class="num '+pctCls(r.q.changePct)+'" style="min-width:64px;text-align:right;font-weight:700">'+pctTxt(r.q.changePct)+"</span>"
+         :'<span class="num flat">行情暂无</span>')
+    +"</button>").join("");
+  bindEtfK(box);
+  for(const b of box.querySelectorAll("[data-member]"))b.onclick=()=>{
+    const row=rows.find(x=>x.sym===b.dataset.member);
+    if(row)selectRef(usMemberRef(row.sym,row.name),true);
+  };
+}
+function bindEtfK(box){
+  for(const b of box.querySelectorAll("[data-etfk]"))b.onclick=()=>{
+    const t=US_THEMES.find(x=>x.etf===b.dataset.etfk);if(t)selectRef(t.ref,true);
+  };
+}
 function renderUs(){
   $("#usSession").textContent=usSessionLabel();
   const idxEl=$("#usIndices");
@@ -2827,15 +2877,18 @@ function renderUs(){
   const rows=US_THEMES.map(t=>({t,q:usQuotes.get(refKey(t.ref))||null}))
     .sort((a,b)=>((b.q&&b.q.changePct)??-Infinity)-((a.q&&a.q.changePct)??-Infinity));
   $("#usThemes").innerHTML=rows.map(({t,q},i)=>
-    '<button type="button" class="row" data-us="'+esc(refKey(t.ref))+'"><span class="num" style="color:var(--dim);min-width:22px">'+(i+1)+"</span>"
-    +'<span class="grow">'+esc(t.name)+'<span class="sub">ETF '+esc(t.etf)+"</span></span>"
+    '<div><button type="button" class="row" data-ustheme="'+esc(t.etf)+'"><span class="num" style="color:var(--dim);min-width:22px">'+(i+1)+"</span>"
+    +'<span class="grow">'+esc(t.name)+'<span class="sub">ETF '+esc(t.etf)+' · 点开看成分股</span></span>'
     +'<span class="num '+(q?pctCls(q.changePct):"flat")+'">'+(q?priceTxt(q.price):"暂无")+"</span>"
     +'<span class="num '+(q?pctCls(q.changePct):"flat")+'" style="min-width:64px;text-align:right;font-weight:700">'+(q?pctTxt(q.changePct):"—")+"</span></button>"
+    +'<div id="usmembers-'+esc(t.etf)+'"'+(openUsTheme===t.etf?"":" hidden")+'></div></div>'
   ).join("");
   for(const b of document.querySelectorAll("[data-us]"))b.onclick=()=>{
-    const r=[...US_INDICES,...US_THEMES.map(t=>t.ref)].find(x=>refKey(x)===b.dataset.us);
+    const r=US_INDICES.find(x=>refKey(x)===b.dataset.us);
     if(r)selectRef(r,true);
   };
+  for(const b of $("#usThemes").querySelectorAll("[data-ustheme]"))b.onclick=()=>toggleUsMembers(b.dataset.ustheme);
+  if(openUsTheme)fillUsMembers(openUsTheme);
 }
 // ---------- A股题材榜 / 涨跌放量榜（东财 clist） ----------
 async function emClist(fs,fields,fid,pz,po){
