@@ -359,6 +359,16 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
         <button type="button" disabled title="公开列表接口无营收/利润增速字段">营收/利润增速（数据源无此字段，不可用）</button>
       </div>
     </div>
+    <div class="condgroup"><h3>财务基本面（A股年报逐只核查 · 行业/概念筛选）</h3>
+      <div class="condbtns" id="scrFinBtns"></div>
+      <div class="numgrid" style="margin-top:8px">
+        <label>连续盈利年数<input id="scr-finYears" type="number" min="2" max="10" value="3" aria-label="连续盈利年数"></label>
+        <label>毛利率 %<span class="pair"><input id="scr-gross-min" type="number" inputmode="decimal" placeholder="最小"><span>~</span><input id="scr-gross-max" type="number" inputmode="decimal" placeholder="最大"></span></label>
+        <label>归母净利率 %<span class="pair"><input id="scr-net-min" type="number" inputmode="decimal" placeholder="最小"><span>~</span><input id="scr-net-max" type="number" inputmode="decimal" placeholder="最大"></span></label>
+        <label>所属行业（逗号分隔多选）<input id="scr-industry" type="text" placeholder="如 白酒,银行"></label>
+        <label>所属概念（逗号分隔多选）<input id="scr-concept" type="text" placeholder="如 人工智能,新能源"></label>
+      </div>
+    </div>
     <div class="listtools">
       <button type="button" id="scrRun">开始选股</button>
       <button type="button" id="scrClear">清空条件</button>
@@ -4954,8 +4964,12 @@ const SCR_PRESETS=[
   ["KDJ金叉+量价齐升",{tech:["kdjCross","volPrice"],nums:{}}],
   ["缠论买点",{tech:["chanBuy"],nums:{}}],
   ["高ROE低PE",{tech:[],nums:{roeMin:"15",peMin:"0",peMax:"25"}}],
+  ["连续3年盈利",{tech:[],nums:{},fin:["consec"]}],
+  ["年利润新高",{tech:[],nums:{},fin:["newHigh"]}],
+  ["高毛利高净利",{tech:[],nums:{},fin:[],grossMin:"40",netMin:"15"}],
 ];
-const scrState={market:"A股",tech:new Set(["maBull"]),loading:false,seq:0,results:[],summary:""};
+const SCR_FIN=[["consec","连续几年盈利（年报）"],["newHigh","年利润创历史新高"]];
+const scrState={market:"A股",tech:new Set(["maBull"]),fin:new Set(),loading:false,seq:0,results:[],summary:""};
 function scrNumInputs(){
   const out={};
   for(const [key,,kind] of SCR_NUMS){
@@ -4970,12 +4984,24 @@ function scrNumInputs(){
   }
   return out;
 }
+function scrFinInputs(){
+  const v=id=>{const el=$(id);return el&&el.value!==""?Number(el.value):null;};
+  const t=id=>{const el=$(id);return el?el.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean):[];};
+  return {consec:scrState.fin.has("consec"),newHigh:scrState.fin.has("newHigh"),
+    years:Math.min(10,Math.max(2,v("#scr-finYears")||3)),
+    grossMin:v("#scr-gross-min"),grossMax:v("#scr-gross-max"),
+    netMin:v("#scr-net-min"),netMax:v("#scr-net-max"),
+    industries:t("#scr-industry"),concepts:t("#scr-concept")};
+}
+function scrFinActive(f){return f.consec||f.newHigh||f.grossMin!=null||f.grossMax!=null||f.netMin!=null||f.netMax!=null;}
 function scrSelMeta(){
   const nums=scrNumInputs();
   const nTech=scrState.tech.size;
   const nNum=Object.values(nums).filter(v=>v!=null&&Number.isFinite(v)).length;
-  $("#scrSelMeta").textContent=(nTech+nNum)
-    ?"已选 "+nTech+" 个技术条件 + "+nNum+" 个数值条件（全部满足才入选）"
+  const fin=scrFinInputs();
+  const nFin=scrState.fin.size+(fin.grossMin!=null||fin.grossMax!=null?1:0)+(fin.netMin!=null||fin.netMax!=null?1:0)+fin.industries.length+fin.concepts.length;
+  $("#scrSelMeta").textContent=(nTech+nNum+nFin)
+    ?"已选 "+nTech+" 个技术条件 + "+nNum+" 个数值条件 + "+nFin+" 个财务/分类条件（全部满足才入选）"
     :"还没选条件，点上方常用组合或勾选条件";
 }
 function renderScrControls(){
@@ -4991,6 +5017,9 @@ function renderScrControls(){
     if(scrState.loading)return;
     const preset=SCR_PRESETS[Number(b.dataset.scrPreset)][1];
     scrState.tech=new Set(preset.tech);
+    scrState.fin=new Set(preset.fin||[]);
+    $("#scr-gross-min").value=preset.grossMin||"";$("#scr-gross-max").value="";
+    $("#scr-net-min").value=preset.netMin||"";$("#scr-net-max").value="";
     for(const [key,,kind] of SCR_NUMS){
       if(kind==="range"||kind==="min")$("#scr-"+key+"-min").value=preset.nums[key+"Min"]||"";
       if(kind==="range"||kind==="max")$("#scr-"+key+"-max").value=preset.nums[key+"Max"]||"";
@@ -5005,6 +5034,15 @@ function renderScrControls(){
     if(scrState.tech.has(k))scrState.tech.delete(k);else scrState.tech.add(k);
     renderScrControls();
   };
+  const fb=$("#scrFinBtns");
+  if(fb){fb.innerHTML=SCR_FIN.map(([key,label])=>
+    '<button type="button" data-scr-fin="'+key+'" class="'+(scrState.fin.has(key)?"on":"")+'" aria-pressed="'+scrState.fin.has(key)+'">'+esc(label)+"</button>").join("");
+    for(const b of fb.querySelectorAll("[data-scr-fin]"))b.onclick=()=>{
+      if(scrState.loading)return;
+      const k=b.dataset.scrFin;
+      if(scrState.fin.has(k))scrState.fin.delete(k);else scrState.fin.add(k);
+      renderScrControls();
+    };}
   scrSelMeta();
 }
 function initScreener(){
@@ -5018,14 +5056,18 @@ function initScreener(){
       +'<input id="scr-'+key+'-max" type="number" inputmode="decimal" placeholder="不限" aria-label="'+esc(label)+'"></label>';
   }).join("");
   for(const input of $("#scrNums").querySelectorAll("input"))input.addEventListener("input",scrSelMeta);
+  for(const id of ["#scr-finYears","#scr-gross-min","#scr-gross-max","#scr-net-min","#scr-net-max","#scr-industry","#scr-concept"]){
+    const el=$(id);if(el)el.addEventListener("input",scrSelMeta);
+  }
   // 默认预填「均线多头+放量」，点开始即可跑
   $("#scr-volRatio-min").value="1.5";
   renderScrControls();
   $("#scrRun").onclick=runScreener;
   $("#scrClear").onclick=()=>{
     if(scrState.loading)return;
-    scrState.tech.clear();
+    scrState.tech.clear();scrState.fin.clear();
     for(const input of $("#scrNums").querySelectorAll("input"))input.value="";
+    for(const id of ["#scr-gross-min","#scr-gross-max","#scr-net-min","#scr-net-max","#scr-industry","#scr-concept"])$(id).value="";
     renderScrControls();
   };
 }
@@ -5147,6 +5189,55 @@ function scrTechCheck(bars,tech,nums){
   }
   return hits;
 }
+async function scrFinAnnual(code){
+  const params=new URLSearchParams({reportName:"RPT_LICO_FN_CPD",
+    columns:"SECURITY_CODE,REPORTDATE,PARENT_NETPROFIT,XSMLL,TOTAL_OPERATE_INCOME,DATEMMDD",
+    filter:'(SECURITY_CODE="'+code+'")',pageSize:"100",sortColumns:"REPORTDATE",sortTypes:"-1"});
+  const j=await fetchJson("https://datacenter-web.eastmoney.com/api/data/v1/get?"+params.toString(),10000);
+  const rows=(j&&j.result&&j.result.data)||[];
+  return rows.filter(r=>String(r.REPORTDATE||"").slice(5,10)==="12-31")
+    .map(r=>({year:Number(String(r.REPORTDATE).slice(0,4)),
+      profit:Number(r.PARENT_NETPROFIT),gross:Number(r.XSMLL),income:Number(r.TOTAL_OPERATE_INCOME)}))
+    .filter(r=>Number.isFinite(r.year)).sort((a,b)=>b.year-a.year);
+}
+function scrFinCheck(annual,fin){
+  // 返回 {ok,tags,info}；缺年/缺字段不入选
+  if(!annual.length)return{ok:false,reason:"无年报数据"};
+  const latest=annual[0],tags=[];
+  const net=(Number.isFinite(latest.profit)&&latest.income>0)?latest.profit/latest.income*100:null;
+  const info={year:latest.year,gross:Number.isFinite(latest.gross)?latest.gross:null,net};
+  if(fin.consec){
+    const need=fin.years;
+    if(annual.length<need)return{ok:false,reason:"年报不足"+need+"年"};
+    for(let i=0;i<need;i++){
+      if(annual[i].year!==latest.year-i)return{ok:false,reason:"年报年度不连续"};
+      if(!(annual[i].profit>0))return{ok:false,reason:annual[i].year+"年未盈利"};
+    }
+    tags.push("连续"+need+"年盈利");
+  }
+  if(fin.newHigh){
+    if(annual.length<2)return{ok:false,reason:"无更早年报可比"};
+    if(!Number.isFinite(latest.profit))return{ok:false,reason:"利润字段缺失"};
+    if(!annual.slice(1).every(r=>Number.isFinite(r.profit)&&latest.profit>r.profit))
+      return{ok:false,reason:"年利润未创历史新高"};
+    tags.push(latest.year+"年利润历史新高");
+  }
+  if(fin.grossMin!=null||fin.grossMax!=null){
+    if(info.gross==null)return{ok:false,reason:"毛利率缺失"};
+    if(fin.grossMin!=null&&info.gross<fin.grossMin)return{ok:false,reason:"毛利率不达标"};
+    if(fin.grossMax!=null&&info.gross>fin.grossMax)return{ok:false,reason:"毛利率超上限"};
+    tags.push("毛利率 "+info.gross.toFixed(1)+"%");
+  }
+  if(fin.netMin!=null||fin.netMax!=null){
+    if(net==null)return{ok:false,reason:"净利率无法计算"};
+    if(fin.netMin!=null&&net<fin.netMin)return{ok:false,reason:"净利率不达标"};
+    if(fin.netMax!=null&&net>fin.netMax)return{ok:false,reason:"净利率超上限"};
+    tags.push("归母净利率 "+net.toFixed(1)+"%");
+  }
+  if(!tags.length&&(info.gross!=null||net!=null))
+    tags.push(latest.year+"年报"+(info.gross!=null?" 毛利率"+info.gross.toFixed(1)+"%":"")+(net!=null?" 净利率"+net.toFixed(1)+"%":""));
+  return{ok:true,tags,info};
+}
 function renderScrResults(){
   const box=$("#scrResults");if(!box)return;
   const rows=scrState.results;
@@ -5156,7 +5247,9 @@ function renderScrResults(){
     '<div class="row" data-scr="'+i+'" role="button" tabindex="0">'
     +'<span class="num" style="color:var(--dim);min-width:26px">'+(i+1)+"</span>"
     +'<span class="grow">'+esc(r.name)+'<span class="sub">'+esc(r.code)+" · "+esc(scrState.market)
-    +(r.cap!=null?" · 市值 "+fmtCap(r.cap):"")+(r.pe!=null&&r.pe>0?" · PE "+r.pe.toFixed(1):"")+"</span>"
+    +(r.cap!=null?" · 市值 "+fmtCap(r.cap):"")+(r.pe!=null&&r.pe>0?" · PE "+r.pe.toFixed(1):"")
+    +" · 行业 "+esc(r.industry||"未提供")
+    +(r.concepts&&r.concepts.length?" · 概念 "+esc(r.concepts.slice(0,4).join("/")):"")+"</span>"
     +'<span class="hittags">'+r.hits.map(h=>'<span class="tag">'+esc(h)+"</span>").join("")+"</span></span>"
     +'<span class="col num '+pctCls(r.chg)+'"><small>现价</small>'+(r.price!=null?priceTxt(r.price):"—")+"</span>"
     +'<span class="col num '+pctCls(r.chg)+'" style="font-weight:700"><small>涨跌幅</small>'+pctTxt(r.chg)+"</span>"
@@ -5168,7 +5261,9 @@ async function runScreener(){
   if(scrState.loading)return;
   const nums=scrNumInputs();
   const tech=new Set(scrState.tech);
-  const hasNum=Object.values(nums).some(v=>v!=null&&Number.isFinite(v));
+  const fin=scrFinInputs();
+  const hasNum=Object.values(nums).some(v=>v!=null&&Number.isFinite(v))
+    ||scrFinActive(fin)||fin.industries.length>0||fin.concepts.length>0;
   const prog=$("#scrProg"),errEl=$("#scrErr");
   if(!tech.size&&!hasNum){
     errEl.hidden=false;
@@ -5181,6 +5276,13 @@ async function runScreener(){
   errEl.hidden=true;prog.hidden=false;
   scrState.results=[];renderScrResults();
   const market=scrState.market;
+  if(market!=="A股"&&scrFinActive(fin)){
+    errEl.hidden=false;
+    errEl.textContent="财务基本面条件（连续盈利/年利润新高/毛利率/净利率）仅支持 A 股年报，美股已排除，请切到 A股 或取消财务条件。";
+    prog.hidden=true;scrState.loading=false;
+    $("#scrRun").disabled=false;$("#scrRun").textContent="开始选股";
+    return;
+  }
   const fs=market==="A股"?"m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23":"m:105,m:106,m:107";
   // 按成交额扫流动性前约 1200 只做快照筛选；先试大页减少请求量（东财限流），
   // 服务端若把每页截到 100 只则退回 100/页扫 8 页，避免分页跳号。
@@ -5193,7 +5295,7 @@ async function runScreener(){
       try{
         const j=await emOptJson("/api/qt/clist/get",{
           ut:EM_UT,pn:String(pn),pz:String(PZ),po:"1",np:"1",fltt:"2",invt:"2",
-          fid:"f6",fs,fields:"f2,f3,f5,f6,f8,f9,f10,f12,f13,f14,f20,f21,f23,f24,f25,f37",
+          fid:"f6",fs,fields:"f2,f3,f5,f6,f8,f9,f10,f12,f13,f14,f20,f21,f23,f24,f25,f37,f100,f103",
         },8);
         const diff=j.data&&j.data.diff;
         const arr=Array.isArray(diff)?diff:diff?Object.values(diff):[];
@@ -5208,7 +5310,9 @@ async function runScreener(){
           const n=v=>{const x=Number(v);return Number.isFinite(x)?x:null;};
           scanned.set(secid,{code,name,mkt,secid,price:n(it.f2),chg:n(it.f3),vol:n(it.f5),
             amount:n(it.f6),turn:n(it.f8),pe:n(it.f9),volRatio:n(it.f10),cap:n(it.f20),
-            pb:n(it.f23),chg60:n(it.f24),roe:n(it.f37),hits:[]});
+            pb:n(it.f23),chg60:n(it.f24),roe:n(it.f37),
+            industry:String(it.f100||"").trim(),
+            concepts:String(it.f103||"").split(",").map(x=>x.trim()).filter(Boolean),hits:[]});
         }
         if(arr.length<PZ)break;
       }catch(e){
@@ -5245,12 +5349,15 @@ async function runScreener(){
       }
       return true;
     });
+    if(fin.industries.length)pool=pool.filter(r=>fin.industries.some(x=>r.industry.includes(x)));
+    if(fin.concepts.length)pool=pool.filter(r=>fin.concepts.some(x=>r.concepts.some(c=>c.includes(x))));
     pool.sort((a,b)=>(b.amount||0)-(a.amount||0));
     const snapCount=pool.length;
     const needK=tech.size>0||nums.rsiMin!=null||nums.rsiMax!=null;
-    let checked=0,kFail=0;
+    const needFin=scrFinActive(fin);
+    let checked=0,kFail=0,finFail=0,finNo=0;
     let finalRows=pool;
-    if(needK){
+    if(needK||needFin){
       const candidates=pool.slice(0,48);
       finalRows=[];
       let cursor=0;
@@ -5258,22 +5365,36 @@ async function runScreener(){
         while(cursor<candidates.length){
           if(seq!==scrState.seq)return;
           const r=candidates[cursor++];
-          try{
-            const bars=await scrDailyK(r.secid);
-            const hits=scrTechCheck(bars,tech,nums);
-            if(hits)finalRows.push({...r,hits:[...r.hits,...hits]});
-          }catch(e){kFail++;}
+          let hits=[...r.hits],ok=true;
+          if(needFin){
+            try{
+              const annual=await scrFinAnnual(r.code);
+              const fc=scrFinCheck(annual,fin);
+              if(fc.ok)hits.push(...fc.tags);else{ok=false;finNo++;}
+            }catch(e){ok=false;finFail++;}
+          }
+          if(ok&&needK){
+            try{
+              const bars=await scrDailyK(r.secid);
+              const th=scrTechCheck(bars,tech,nums);
+              if(th)hits.push(...th);else ok=false;
+            }catch(e){kFail++;ok=false;}
+          }
+          if(ok)finalRows.push({...r,hits});
           checked++;
-          prog.textContent="第 2 步：逐只算日K核查技术面 "+checked+" / "+candidates.length
-            +" 只，已命中 "+finalRows.length+" 只…";
+          prog.textContent="第 2 步：逐只核查"+(needFin?"财务年报":"")+(needFin&&needK?"+":"")+(needK?"日K技术面":"")
+            +" "+checked+" / "+candidates.length+" 只，已命中 "+finalRows.length+" 只…";
         }
       };
       await Promise.all([worker(),worker(),worker(),worker()]);
       if(seq!==scrState.seq)return;
       sortScrRows(finalRows);
       scrState.summary="扫描"+market+"成交额前 "+scanned.size+" 只（"+pagesOk+" 页"
-        +(scanErr?"，后续页拉取失败："+scanErr:"")+"）→ 行情/基本面命中 "+snapCount
-        +" 只 → 对其中成交额靠前 "+candidates.length+" 只逐只算日K核查"
+        +(scanErr?"，后续页拉取失败："+scanErr:"")+"）→ 行情/基本面/行业概念命中 "+snapCount
+        +" 只 → 对其中成交额靠前 "+candidates.length+" 只逐只核查"
+        +(needFin?"财务年报":"")+(needFin&&needK?"+":"")+(needK?"日K":"")
+        +(finNo?"（"+finNo+" 只财务不满足/数据不足）":"")
+        +(finFail?"（"+finFail+" 只年报拉取失败已剔除）":"")
         +(kFail?"（"+kFail+" 只K线拉取失败已剔除）":"")
         +" → 最终命中 "+finalRows.length+" 只。";
     }else{
