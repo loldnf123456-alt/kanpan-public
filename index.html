@@ -301,6 +301,8 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
     <p class="err" id="klineErr" hidden></p>
     <h3>信号判定</h3>
     <div class="siglist" id="signals"><div class="empty">K线加载后显示</div></div>
+    <h3>温斯坦四阶段 · 仓位参考（借鉴 AIStock4A 思路）</h3>
+    <div class="siglist" id="stageInfo"><div class="empty">K线加载后显示（日线/周线看最准）</div></div>
     <h3>经典形态识别（26 种）</h3>
     <div id="patterns"><div class="empty">K线加载后显示</div></div>
     <div id="chanInfo"></div>
@@ -387,10 +389,10 @@ table.chain tbody tr.selrow{background:rgba(53,196,255,.14)}
       <label>快线 <input id="btFast" type="number" value="5" min="2" max="60" style="width:56px"></label>
       <label>慢线 <input id="btSlow" type="number" value="20" min="5" max="250" style="width:56px"></label>
       <label>单边成本% <input id="btFee" type="number" value="0.1" min="0" max="2" step="0.05" style="width:64px"></label>
-      <button type="button" id="btRun">跑回测（4策略对比）</button>
+      <button type="button" id="btRun">跑回测（5策略对比）</button>
       <span class="meta" id="btMeta">先在上方选标的；分时模式会自动切日线</span>
     </div>
-    <div class="rows" id="btResults"><div class="empty">还没跑。策略：双均线 / MACD金叉死叉 / RSI超卖反弹 / 布林突破，全部多头/空仓、不加杠杆不做空。</div></div>
+    <div class="rows" id="btResults"><div class="empty">还没跑。策略：双均线 / MACD金叉死叉 / RSI超卖反弹 / 布林突破 / 温斯坦阶段，全部多头/空仓、不加杠杆不做空。</div></div>
     <p class="randnote">口径：用当前周期已加载的最多500根K线，指标只用当时及以前数据（无未来函数），信号在收盘确认、下一根开盘价成交，含单边成本；期末未平仓按最后一根收盘估值。样本短、参数一调结果就变，过拟合风险高；回测好不代表未来好，不构成投资建议。</p>
   </section>
 
@@ -1144,6 +1146,35 @@ function signals(bars) {
   else if (d1 >= e1 && d0 < e0)
     out.push({ kind: "MACD", tone: "down", text: "MACD 死叉" });
   return out;
+}
+// 温斯坦四阶段（借鉴 AIStock4A 的阶段+仓位思路，自研简化口径，未复制其代码）：
+// 30周期均线方向 + 价格位置 + 量能趋势 -> 筑底/上升/滞涨/下跌；仓位区间为该理论的参考档位。
+function weinsteinStage(bars){
+  const n=bars.length;
+  if(n<60)return null;
+  const closes=bars.map(b=>b.c),last=bars[n-1];
+  const ma30=sma(closes,30);
+  const m=ma30[n-1],mPrev=ma30[n-11];
+  if(m==null||mPrev==null||!(m>0))return null;
+  const slope=m/mPrev-1;                       // 30均线10根斜率
+  const dist=last.c/m-1;                       // 价格距30均线
+  const range=bars.slice(-250);
+  const hi=Math.max(...range.map(b=>b.h)),lo=Math.min(...range.map(b=>b.l));
+  const pos=hi>lo?(last.c-lo)/(hi-lo):0.5;     // 近250根位置分位
+  const vols=bars.map(b=>b.v||0);
+  const v20=vols.slice(-20).reduce((s,x)=>s+x,0)/20;
+  const v60=vols.slice(-80,-20).reduce((s,x)=>s+x,0)/Math.max(1,vols.slice(-80,-20).length);
+  const volTrend=v60>0?v20/v60:1;
+  let stage,name,posAdvice,tone;
+  if(last.c>m&&slope>0.005){stage=2;name="上升阶段";posAdvice="60%–100%";tone="up";}
+  else if(last.c<m&&slope<-0.005){stage=4;name="下跌阶段";posAdvice="0%（清仓观望）";tone="down";}
+  else if(pos>0.6){stage=3;name="滞涨阶段";posAdvice="20%–40%（减仓）";tone="warn";}
+  else{stage=1;name="筑底阶段";posAdvice="0%–20%";tone="info";}
+  // 利弗莫尔关键点：近60根高低点（不含最新一根）作突破/跌破参照
+  const prev=bars.slice(-61,-1);
+  const keyHi=Math.max(...prev.map(b=>b.h)),keyLo=Math.min(...prev.map(b=>b.l));
+  return {stage,name,posAdvice,tone,slope,dist,pos,volTrend,keyHi,keyLo,ma30:m,
+    brokeHi:last.c>keyHi,brokeLo:last.c<keyLo};
 }
 function trendOf(bars) {
   const n = bars.length;
@@ -2780,17 +2811,29 @@ function initChartGestures(){
 function renderAnalysis(){
   const bars=state.bars;
   if(state.period==="trend"){
+    $("#stageInfo").innerHTML='<div class="empty">分时模式不做阶段判定，切到日线/周线看温斯坦四阶段。</div>';
     $("#signals").innerHTML='<div class="empty">分时模式不做信号判定，切到 15分 及以上周期看信号。</div>';
     $("#patterns").innerHTML='<div class="empty">分时模式不做形态识别，切到 15分 及以上周期看形态。</div>';
     return;
   }
   if(bars.length<10){
+    $("#stageInfo").innerHTML='<div class="empty">K线不足60根，阶段无法判定</div>';
     $("#signals").innerHTML='<div class="empty">K线数量不足，信号仅供参考</div>';
     $("#patterns").innerHTML='<div class="empty">K线数量不足，形态无法识别</div>';
     return;
   }
   const sigs=signals(bars);
   const trend=trendOf(bars);
+  const ws=weinsteinStage(bars);
+  $("#stageInfo").innerHTML=ws
+    ?'<div class="sig"><b class="'+(ws.tone==="up"?"up":ws.tone==="down"?"down":"")+'">第'+ws.stage+'阶段 · '+esc(ws.name)+'</b><span>参考仓位 '+esc(ws.posAdvice)
+      +'（温斯坦理论档位，仅供参考）</span></div>'
+      +'<div class="sig"><b>依据</b><span>30均线斜率 '+(ws.slope*100).toFixed(2)+'%（10根）· 价格距30均线 '+(ws.dist*100).toFixed(1)
+      +'% · 近250根位置 '+(ws.pos*100).toFixed(0)+'%分位 · 近20根均量/此前60根 '+ws.volTrend.toFixed(2)+'倍</span></div>'
+      +'<div class="sig"><b>利弗莫尔关键点</b><span>近60根高点 '+fmt(ws.keyHi)+' / 低点 '+fmt(ws.keyLo)
+      +(ws.brokeHi?' · 已收盘突破关键高点':ws.brokeLo?' · 已收盘跌破关键低点':' · 未突破/跌破关键点，区间内等待')+'</span></div>'
+      +(state.period!=="1d"&&state.period!=="1w"?'<div class="sig"><b>提示</b><span>当前是分钟周期，阶段判定请切日线/周线为准。</span></div>':"")
+    :'<div class="empty">K线不足60根，阶段无法判定</div>';
   $("#signals").innerHTML='<div class="sig"><b>多周期趋势</b><span>当前周期判定：'+esc(trend.label)+"（评分 "+trend.score+"）</span></div>"
     +sigs.map(s=>'<div class="sig"><b class="'+(s.tone==="up"?"up":s.tone==="down"?"down":"")+'">'+esc(s.kind)+"</b><span>"+esc(s.text)+"</span></div>").join("");
   const pats=detectPatterns(bars);
@@ -4945,7 +4988,7 @@ const SCR_TECH=[
   ["break20","突破20日新高"],["break60","突破60日新高"],["bottomVol","底部放量"],
   ["volSurge","放量≥2倍均量"],["patternBull","看涨形态（26种识别）"],
   ["kdjCross","KDJ金叉（近3日）"],["volPrice","量价齐升"],["rsiRebound","RSI上穿30"],
-  ["chanBuy","缠论买点（近20日）"],["macdAbove0","MACD零轴上方"],
+  ["chanBuy","缠论买点（近20日）"],["macdAbove0","MACD零轴上方"],["stage2","温斯坦上升阶段"],
 ];
 const SCR_NUMS=[
   ["chg","涨跌幅 %","range"],["volRatio","量比 ≥","min"],["turn","换手率 % ≥","min"],
@@ -4963,6 +5006,7 @@ const SCR_PRESETS=[
   ["低估值大盘",{tech:[],nums:{capMin:"500",peMin:"0",peMax:"20",pbMax:"3"}}],
   ["KDJ金叉+量价齐升",{tech:["kdjCross","volPrice"],nums:{}}],
   ["缠论买点",{tech:["chanBuy"],nums:{}}],
+  ["温斯坦上升阶段",{tech:["stage2"],nums:{}}],
   ["高ROE低PE",{tech:[],nums:{roeMin:"15",peMin:"0",peMax:"25"}}],
   ["连续3年盈利",{tech:[],nums:{},fin:["consec"]}],
   ["年利润新高",{tech:[],nums:{},fin:["newHigh"]}],
@@ -5174,6 +5218,11 @@ function scrTechCheck(bars,tech,nums){
   if(tech.has("macdAbove0")){
     const {dif}=macd(bars);
     if(!(dif[n-1]>0))return null;hits.push("MACD零轴上方");
+  }
+  if(tech.has("stage2")){
+    const ws=weinsteinStage(bars);
+    if(!ws||ws.stage!==2)return null;
+    hits.push("温斯坦上升阶段（30均线斜率"+(ws.slope*100).toFixed(1)+"%）");
   }
   if(tech.has("chanBuy")){
     const {pens,centers,signals}=chanAnalyze(bars);
@@ -5593,6 +5642,10 @@ function btPositions(bars,strat,fast,slow){
       if(r!=null){if(!hold&&r<30)hold=1;else if(hold&&r>55)hold=0;}
       pos[i]=hold;
     }
+  }else if(strat==="stage"){
+    const m30=sma(closes,30);
+    for(let i=0;i<bars.length;i++)
+      pos[i]=(m30[i]!=null&&m30[i-10]!=null&&closes[i]>m30[i]&&m30[i]/m30[i-10]-1>0.005)?1:0;
   }else if(strat==="boll"){
     const bb=indBoll(bars,20,2);let hold=0;
     for(let i=0;i<bars.length;i++){
@@ -5653,7 +5706,7 @@ function initBacktest(){
       const slow=Math.max(fast+1,Number($("#btSlow").value)||20);
       const fee=Math.max(0,Number($("#btFee").value)||0);
       const strats=[["ma","双均线 "+fast+"/"+slow],["macd","MACD金叉死叉"],
-        ["rsi","RSI超卖反弹（<30买 >55卖）"],["boll","布林突破（破上轨买 跌破中轨卖）"]];
+        ["rsi","RSI超卖反弹（<30买 >55卖）"],["boll","布林突破（破上轨买 跌破中轨卖）"],["stage","温斯坦上升阶段持有（阶段2持有，其余空仓）"]];
       const bh=bars[bars.length-1].c/bars[0].c-1;
       $("#btMeta").textContent=(state.selected?state.selected.name+" · ":"")
         +bars.length+" 根"+({"15m":"15分","1h":"1小时","4h":"4小时","1d":"日线","1w":"周线"}[state.period]||"")
@@ -5676,7 +5729,7 @@ function initBacktest(){
       }).join("");
     }catch(e){
       $("#btResults").innerHTML='<div class="empty">回测失败：'+esc(e&&e.message||"未知错误")+'</div>';
-    }finally{btn.disabled=false;btn.textContent="跑回测（4策略对比）";}
+    }finally{btn.disabled=false;btn.textContent="跑回测（5策略对比）";}
   };
 }
 // ---------- 选股加强：排序 + 题材内嵌选股 ----------
